@@ -19,8 +19,8 @@ const R = path.join(__dirname, '../../');
   await p.click('#playBtn'); await p.waitForTimeout(300);
   await p.mouse.click(640, 360);                       // click starts the run
   // Keep obstacles away so the run lasts through the test
-  await p.evaluate(() => setInterval(() => ChogUI._game()._debug.obstacles().forEach(o => { o.mesh.position.z = -500; }), 16));
-  const pos = () => p.evaluate(() => { const q = ChogUI._game()._debug.player.position; return { x: q.x, y: q.y }; });
+  await p.evaluate(() => setInterval(() => DashUI._game()._debug.obstacles().forEach(o => { o.mesh.position.z = -500; }), 16));
+  const pos = () => p.evaluate(() => { const q = DashUI._game()._debug.player.position; return { x: q.x, y: q.y }; });
 
   await p.mouse.move(640, 40); await p.waitForTimeout(1500);
   const top = await pos();
@@ -59,10 +59,10 @@ const R = path.join(__dirname, '../../');
   assert.ok(bottom.y < -3, 'mouse at bottom moves the rocket down');
   assert.ok(left.x < -5 && right.x > 5, 'mouse left/right steers');
   assert.ok(held.y < -3, 'holding the mouse button does not make it rise');
-  assert.strictEqual(await p.evaluate(() => ChogUI._game().state), 'playing');
+  assert.strictEqual(await p.evaluate(() => DashUI._game().state), 'playing');
   // The rider is fixed in the cockpit: mid-turn it tilts exactly with the rocket (no swinging against it)
   await p.keyboard.down('KeyA'); await p.waitForTimeout(250);
-  const bank = await p.evaluate(() => { const d = ChogUI._game()._debug; return [d.player.rotation.z, d.rider.material.rotation]; });
+  const bank = await p.evaluate(() => { const d = DashUI._game()._debug; return [d.player.rotation.z, d.rider.material.rotation]; });
   await p.keyboard.up('KeyA');
   assert.ok(Math.abs(bank[0]) > 0.2, 'rocket banks in a turn (' + bank[0].toFixed(2) + ')');
   assert.ok(Math.abs(bank[0] - bank[1]) < 1e-6, 'rider tilts exactly with the rocket (' + bank.map(v => v.toFixed(3)) + ')');

@@ -2,14 +2,13 @@
  * Run card: a shareable image of a finished run, drawn on a canvas, in two formats:
  *   "wide"   1200x675  (16:9, shows uncropped in an X post)
  *   "square" 1080x1080 (feeds such as Instagram)
- * Laid out like other games' share cards: the rider's art front and centre, one huge number (total
+ * Laid out like other games' share cards: the rider's art front and centre, one huge number (the
  * distance), a NEW BEST badge, a stats row, a picture of how far the run got (the zone path), the
  * leaderboard rank once validated, and a challenge line with the game's link.
  */
 (function (root) {
   const FORMATS = { wide: [1200, 675], square: [1080, 1080] };
   const INK = "#f4f1e8", MUTED = "#a9b1c2", AMBER = "#ffb84d", TEAL = "#4fd1c5";
-  const TIER = { common: "#cfd6e3", uncommon: "#6ee7a8", rare: "#4fa8ff", epic: "#c084fc", legendary: "#ffcf4d" };
   const ZONES = [["Outer", "#7a8cff"], ["Belt", "#d8a46a"], ["Drift", "#3ad0ff"], ["Deep", "#b04cff"], ["Milky", "#ffd27a"]];
   const BUNGEE = "'Bungee', Impact, sans-serif", CHAKRA = "'Chakra Petch', Arial, sans-serif";
 
@@ -82,18 +81,6 @@
       g.font = Math.round(br * 0.36) + "px " + BUNGEE; g.fillText("RANK", bx, by - br * 0.18);
       fitText(g, "#" + run.rank, BUNGEE, Math.round(br * 0.66), br * 1.6); g.fillText("#" + run.rank, bx, by + br * 0.5);
     }
-    if (run.demo) {   // DEMO stamp on the ring, tilted like a rubber stamp
-      const w = r * 0.86, h = r * 0.34;
-      g.save();
-      g.translate(cx - r * 0.66, cy - r * 0.78); g.rotate(-0.24);
-      g.shadowColor = TEAL; g.shadowBlur = 14;
-      roundRect(g, -w / 2, -h / 2, w, h, h * 0.22); g.fillStyle = "#0b1020"; g.fill();
-      g.shadowBlur = 0;
-      g.lineWidth = h * 0.1; g.strokeStyle = TEAL; g.stroke();
-      roundRect(g, -w / 2 + h * 0.14, -h / 2 + h * 0.14, w - h * 0.28, h - h * 0.28, h * 0.14); g.lineWidth = h * 0.035; g.stroke();
-      g.fillStyle = TEAL; g.textAlign = "center"; g.font = Math.round(h * 0.56) + "px " + BUNGEE; g.fillText("DEMO", 0, h * 0.2);
-      g.restore();
-    }
     if (run.newBest) {   // ribbon under the portrait
       const w = r * 1.25, h = r * 0.27, x = cx - w / 2, y = cy + r * 0.88;
       g.save(); g.shadowColor = AMBER; g.shadowBlur = 18;
@@ -146,7 +133,7 @@
 
   // A quest badge (see js/quests.js): the tier's frame in its metal, the glyph in the quest's colour
   function drawBadge(g, pin, cx, cy, size) {
-    const Q = root.ChogQuests, b = Q && Q.badgeFor(pin.id), t = Q && Q.TIERS[pin.tier];
+    const Q = root.DashQuests, b = Q && Q.badgeFor(pin.id), t = Q && Q.TIERS[pin.tier];
     if (!b || !t) return;
     g.save();
     g.translate(cx - size / 2, cy - size / 2); g.scale(size / 48, size / 48);
@@ -160,22 +147,22 @@
     g.restore();
   }
 
-  // Name, sub line, the big number and how it was made. Returns the y below the block.
+  // Name, sub line, the big number below it.
   function headline(g, run, x, y, w, scale, align) {
     const at = align === "center" ? x + w / 2 : x;
     g.textAlign = align || "left";
     const pinSize = run.pin ? Math.round(52 * scale) : 0, gap = pinSize ? 14 : 0;
-    g.fillStyle = INK; const ns = fitText(g, run.username, BUNGEE, Math.round(46 * scale), w - pinSize - gap);
-    const nw = g.measureText(run.username).width;
+    g.fillStyle = INK; const ns = fitText(g, run.name, BUNGEE, Math.round(46 * scale), w - pinSize - gap);
+    const nw = g.measureText(run.name).width;
     const nx = align === "center" ? at - (pinSize + gap) / 2 : at;
-    g.fillText(run.username, nx, y);
+    g.fillText(run.name, nx, y);
     // The player's pinned quest badge, right after their name
     if (pinSize) drawBadge(g, run.pin, (align === "center" ? nx + nw / 2 : nx + nw) + gap + pinSize / 2, y - ns * 0.36, pinSize);
-    const sub = run.practice ? "Rookie, the practice pilot" : (run.chogName || "") + (run.tier ? "  ·  " + run.tier : "") + (run.level ? "  ·  LV " + run.level : "");
+    const sub = "Reached " + run.zoneName + (run.loop > 1 ? ", loop " + run.loop : "");
     g.fillStyle = MUTED; fitText(g, sub, CHAKRA, Math.round(24 * scale), w, "700"); g.fillText(sub, at, y + 38 * scale);
     g.fillStyle = TEAL; g.font = "700 " + Math.round(20 * scale) + "px " + CHAKRA;
-    g.fillText(run.practice ? "DISTANCE" : "TOTAL DISTANCE", at, y + 92 * scale);
-    const big = Number(run.practice ? run.meters : run.total).toLocaleString();
+    g.fillText("DISTANCE", at, y + 92 * scale);
+    const big = Number(run.meters).toLocaleString();
     const bs = fitText(g, big + " m", BUNGEE, Math.round(104 * scale), w);
     const bigY = y + 92 * scale + bs * 0.98;
     const bw = (g.font = bs + "px " + BUNGEE, g.measureText(big).width);
@@ -183,15 +170,7 @@
     let bx = align === "center" ? x + (w - bw - mw) / 2 : x;
     g.textAlign = "left"; g.font = bs + "px " + BUNGEE; shadowText(g, big, bx, bigY, AMBER, 5);
     g.font = Math.round(bs * 0.4) + "px " + BUNGEE; g.fillStyle = INK; g.fillText(" m", bx + bw, bigY);
-    g.textAlign = align || "left";
-    let yy = bigY;
-    if (!run.practice) {
-      g.fillStyle = MUTED; g.font = "700 " + Math.round(22 * scale) + "px " + CHAKRA;
-      g.fillText(Number(run.meters).toLocaleString() + " m flown  x" + Number(run.multiplier).toFixed(run.weekTrait ? 3 : 2).replace(/0$/, "") + (run.weekTrait ? " tier + trait of the week" : " tier"), at, bigY + 36 * scale);
-      yy = bigY + 36 * scale;
-    }
     g.textAlign = "left";
-    return yy;
   }
 
   function footer(g, run, W, y) {
@@ -204,22 +183,20 @@
     g.textAlign = "left";
   }
 
-  // run: { portrait, username, chogName, practice, meters, total, multiplier, tier, zoneIndex, zoneName, loop,
-  //        durationMs, stardust, nearMisses, newBest, rank, url, date, pin: { id, tier } | null, demo }
+  // run: { portrait, name, meters, zoneIndex, zoneName, loop, durationMs, stardust, nearMisses, newBest, rank, url, date, pin: { id, tier } | null }
   function render(run, format) {
     const [W, H] = FORMATS[format] || FORMATS.wide;
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const g = c.getContext("2d");
     g.textBaseline = "alphabetic";
-    background(g, W, H, (run.total || 0) * 31 + (run.meters || 0));
-    const ring = run.practice ? AMBER : (TIER[String(run.tier || "").toLowerCase()] || TEAL);
-    const tag = run.practice ? "PRACTICE RUN" : run.demo ? "DEMO RUN  ·  CHOG GENESIS" : "CHOG GENESIS  ·  MONAD";
+    background(g, W, H, (run.meters || 0) * 32);
+    const tag = "SPACE DODGE";
 
     if (W > H) {
       logo(g, 48, 74, 44);
       g.font = "700 20px " + CHAKRA; g.fillStyle = TEAL; g.textAlign = "right"; g.fillText(tag, W - 48, 64); g.textAlign = "left";
-      portrait(g, run, 270, 350, 175, ring);
+      portrait(g, run, 270, 350, 175, AMBER);
       const x = 530, w = W - x - 48;
       headline(g, run, x, 150, w, 1, "left");
       stats(g, run, x, 400, w, 82);
@@ -228,7 +205,7 @@
     } else {
       logo(g, 48, 86, 50);
       g.font = "700 22px " + CHAKRA; g.fillStyle = TEAL; g.textAlign = "right"; g.fillText(tag, W - 48, 76); g.textAlign = "left";
-      portrait(g, run, W / 2, 310, 170, ring);
+      portrait(g, run, W / 2, 310, 170, AMBER);
       headline(g, run, 60, 560, W - 120, 1.05, "center");
       stats(g, run, 60, 822, W - 120, 86);
       zonePath(g, run, 120, 950, W - 240);
@@ -243,5 +220,5 @@
     try { await Promise.all([document.fonts.load("64px Bungee"), document.fonts.load("700 24px 'Chakra Petch'")]); } catch (e) {}
   }
 
-  root.ChogCard = { render, ready, FORMATS };
+  root.DashCard = { render, ready, FORMATS };
 })(window);

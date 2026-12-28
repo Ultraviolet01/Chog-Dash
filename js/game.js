@@ -1,11 +1,11 @@
 /*
  * Chog Dash game: a rider on a rocket dodging asteroids and debris in open space.
- * Rendering and gameplay only. Menus, wallet and leaderboard live in js/ui.js.
+ * Rendering and gameplay only. Menus, quests and leaderboard live in js/ui.js.
  *
  * States: "menu" (background only) -> "ready" -> "playing" -> "dead" -> "ready" ...
  */
 (function (root) {
-  const G = root.ChogConfig.game;
+  const G = root.DashConfig.game;
 
   // ---------- Tuning (change these to adjust the feel) ----------
   const BOUND_X = 7, BOUND_Y = 4.2;   // play area half-width and half-height
@@ -54,15 +54,14 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // Sound (js/audio.js); the game still runs if it's missing
-  const sfx = name => { if (root.ChogAudio) root.ChogAudio.play(name); };
+  const sfx = name => { if (root.DashAudio) root.DashAudio.play(name); };
 
   function init(hooks) {
-    const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     const $ = id => document.getElementById(id);
     const hud = {
-      root: $("hud"), dist: $("dist"), score: $("score"), speed: $("speed"), mode: $("modeBadge"),
-      laser: $("laserCount"), laserBox: $("laserBox"), near: $("nearMiss"),
-      laserFlash: $("laserFlash"), newBest: $("newBest"), zoneLabel: $("zoneLabel"), zoneBanner: $("zoneBanner"), flash: $("flash"), zoneFlash: $("zoneFlash"),
+      root: $("hud"), dist: $("dist"), speed: $("speed"),
+      near: $("nearMiss"),
+      newBest: $("newBest"), zoneLabel: $("zoneLabel"), zoneBanner: $("zoneBanner"), flash: $("flash"), zoneFlash: $("zoneFlash"),
       pauseBtn: $("hudPauseBtn"), pauseBox: $("pauseBox"), pauseDist: $("pauseDist"), countdown: $("countdown"),
     };
 
@@ -114,16 +113,17 @@
     fill.position.set(-8, 2, 2);
     scene.add(fill);
 
-    const dotTex = new THREE.CanvasTexture(root.ChogArt.dotCanvas());
+    const dotTex = new THREE.CanvasTexture(root.DashArt.dotCanvas());
 
     // ---------- Background: nebula backdrop, black hole, stars, warp streaks (js/scenery.js) ----------
-    const scenery = root.ChogScenery.create(scene, dotTex, { ambient, rim, fill });
+    const scenery = root.DashScenery.create(scene, dotTex, { ambient, rim, fill });
 
     // ---------- Player: rocket with a rider on top ----------
     const player = new THREE.Group();
     const rocket = new THREE.Group();
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, metalness: 0.3, roughness: 0.45 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xff7a2f, metalness: 0.2, roughness: 0.5 });
+    // A little self-light in the paint colour keeps it true under the blue and violet space lights
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, metalness: 0.3, roughness: 0.45, emissive: 0xe9e4d8, emissiveIntensity: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xff7a2f, metalness: 0.3, roughness: 0.5, emissive: 0xff7a2f, emissiveIntensity: 0.15 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b3340, metalness: 0.6, roughness: 0.4 });
 
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 2.2, 20), hullMat);
@@ -155,42 +155,30 @@
     tubRim.position.set(0, 0.45, 0.15);
     rocket.add(tub, tubRim);
 
-    // Extras for some looks (halo ring, crown, horns, skull face), rebuilt by applyLook
-    const extras = new THREE.Group();
-    rocket.add(extras);
-
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.85 });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 14), flameMat);
     flame.rotation.x = Math.PI / 2;                 // tip points back toward the camera
     rocket.add(flame);
 
-    // Rider sprite always faces the camera, so the rider's face and traits stay readable
+    // Rider sprite always faces the camera, so the rider stays readable
     const riderMat = new THREE.SpriteMaterial({ map: null, transparent: true });
-    let riderTex = {};   // rider views, see setRiderCanvas
+    const riderTex = { side: new THREE.CanvasTexture(root.DashArt.rookieThreeQuarterCanvas()), back: new THREE.CanvasTexture(root.DashArt.rookieBackCanvas()) };
     const rider = new THREE.Sprite(riderMat);
     rider.scale.set(1.7, 1.7, 1);
     rider.position.set(0, 1.12, 0.15);
     player.add(rocket, rider);
     scene.add(player);
-    setRiderCanvas(root.ChogArt.rookieCanvas(), { side: root.ChogArt.rookieThreeQuarterCanvas(), back: root.ChogArt.rookieBackCanvas() });
     useRiderPose("side");
 
-    // Rider views: front (portrait), side (home screen: three-quarter back view, rocket angled up-left) and back (flying away
-    // from the camera, looking where the rocket goes). Riders without side/back art (NFT portraits) use front.
-    function setRiderCanvas(canvas, poses) {
-      Object.values(riderTex).forEach(t => t.dispose());
-      const front = new THREE.CanvasTexture(canvas);
-      riderTex = { front, side: poses && poses.side ? new THREE.CanvasTexture(poses.side) : front,
-        back: poses && poses.back ? new THREE.CanvasTexture(poses.back) : front };
-      riderMat.map = null;
-    }
+    // Rider views: side (home screen: three-quarter back view, rocket angled up-left) and back (flying away from the
+    // camera, looking where the rocket goes)
     function useRiderPose(name) {
-      const t = riderTex[name] || riderTex.front;
+      const t = riderTex[name];
       if (riderMat.map !== t) { riderMat.map = t; riderMat.needsUpdate = true; }
     }
 
     // ---------- Exhaust particles (one pooled point cloud, drawn in a single call) ----------
-    const EXHAUST = 60;
+    const EXHAUST = 60, EXHAUST_RGB = [1, 0.72, 0.3];
     const exPos = new Float32Array(EXHAUST * 3), exCol = new Float32Array(EXHAUST * 3);
     const exVel = new Float32Array(EXHAUST * 3), exLife = new Float32Array(EXHAUST), exMax = new Float32Array(EXHAUST);
     const exGeo = new THREE.BufferGeometry();
@@ -216,151 +204,10 @@
         exLife[i] -= dt;
         exPos[i * 3] += exVel[i * 3] * dt; exPos[i * 3 + 1] += exVel[i * 3 + 1] * dt; exPos[i * 3 + 2] += exVel[i * 3 + 2] * dt;
         const k = Math.max(0, exLife[i] / exMax[i]) * 0.6;   // additive blending: darker = more transparent
-        const ec = look.exhaust;
-        exCol[i * 3] = ec[0] * k; exCol[i * 3 + 1] = ec[1] * k; exCol[i * 3 + 2] = ec[2] * k;
+        exCol[i * 3] = EXHAUST_RGB[0] * k; exCol[i * 3 + 1] = EXHAUST_RGB[1] * k; exCol[i * 3 + 2] = EXHAUST_RGB[2] * k;
       }
       exGeo.attributes.position.needsUpdate = true;
       exGeo.attributes.color.needsUpdate = true;
-    }
-
-    // ---------- Rocket look (from the Chog's traits, see js/looks.js). Looks only. ----------
-    let look = root.ChogLooks.STANDARD;
-    function applyLook(l) {
-      look = l || root.ChogLooks.STANDARD;
-      // A little self-light in the paint colour keeps it true under the blue and violet space lights
-      // (without it, white and bone rockets read as pale blue). Glowing looks add more.
-      hullMat.color.setHex(look.hull); hullMat.metalness = Math.min(0.5, look.metal);
-      hullMat.emissive.setHex(look.glow ? look.glowColor : look.hull); hullMat.emissiveIntensity = look.glow || 0.22;
-      trimMat.color.setHex(look.trim); trimMat.metalness = Math.min(0.5, look.metal);
-      trimMat.emissive.setHex(look.glow ? look.glowColor : look.trim); trimMat.emissiveIntensity = look.glow ? look.glow * 0.5 : 0.15;
-      darkMat.color.setHex(look.dark);
-      flameMat.color.setHex(look.flame);
-      while (extras.children.length) {
-        const c = extras.children.pop();
-        c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      }
-      const gold = () => new THREE.MeshStandardMaterial({ color: look.trim, metalness: 0.8, roughness: 0.3, emissive: look.trim, emissiveIntensity: 0.25 });
-      if (look.extra === "halo") {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 10, 32), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
-        ring.rotation.x = Math.PI / 2; ring.position.set(0, 2.2, 0.15); ring.name = "halo";
-        extras.add(ring);
-      } else if (look.extra === "crown") {
-        const crown = new THREE.Group(), mat = gold();
-        crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16, 1, true), mat));
-        for (let k = 0; k < 5; k++) {
-          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6), mat);
-          const a = (k / 5) * Math.PI * 2;
-          spike.position.set(Math.sin(a) * 0.2, 0.12, Math.cos(a) * 0.2);
-          crown.add(spike);
-        }
-        crown.rotation.x = -Math.PI / 2; crown.position.z = -1.55;   // round the nose cone
-        extras.add(crown);
-      } else if (look.extra === "horns") {
-        const mat = new THREE.MeshStandardMaterial({ color: 0x5a0a10, roughness: 0.5 });
-        [-1, 1].forEach(s => {
-          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 10), mat);
-          horn.position.set(s * 0.22, 0.42, -0.95); horn.rotation.z = -s * 0.45;
-          extras.add(horn);
-        });
-      } else if (look.extra === "skull") {
-        const mat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-        [-1, 1].forEach(s => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mat);
-          eye.position.set(s * 0.13, 0.12, -1.42);
-          extras.add(eye);
-        });
-        const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.04), mat);
-        teeth.position.set(0, -0.08, -1.48);
-        extras.add(teeth);
-      }
-      trailMat.size = TRAIL_SIZE[look.trail ? look.trail.style : "glow"] || 0.4;
-      trailCol.fill(0); trailLife.fill(0);
-    }
-
-    // ---------- Aura trail (one pooled point cloud, styled per aura) ----------
-    const TRAIL = 140;
-    const TRAIL_SIZE = { flame: 0.55, water: 0.3, mist: 0.9, glow: 0.5, wind: 0.22, spark: 0.35, smoke: 0.8, sparkle: 0.32 };
-    const trailPos = new Float32Array(TRAIL * 3), trailCol = new Float32Array(TRAIL * 3);
-    const trailVel = new Float32Array(TRAIL * 3), trailLife = new Float32Array(TRAIL), trailMax = new Float32Array(TRAIL);
-    const trailGeo = new THREE.BufferGeometry();
-    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
-    trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol, 3));
-    const trailMat = new THREE.PointsMaterial({ size: 0.5, map: dotTex, vertexColors: true, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false });
-    const trailPoints = new THREE.Points(trailGeo, trailMat);
-    trailPoints.frustumCulled = false;
-    scene.add(trailPoints);
-    // Soft glow in the aura colour around the rider, so the aura reads from behind in flight too
-    const auraGlowMat = new THREE.SpriteMaterial({ map: dotTex, color: 0xffffff, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false });
-    const auraGlow = new THREE.Sprite(auraGlowMat);
-    auraGlow.position.set(0, 1.0, -0.15);   // just beyond the rider, seen around its outline
-    auraGlow.scale.set(2.9, 2.9, 1);
-    player.add(auraGlow);
-    const trailOrigin = new THREE.Vector3();
-    let trailIdx = 0, trailAcc = 0;
-    function emitTrail(flying) {
-      const t = look.trail, i = trailIdx;
-      trailIdx = (trailIdx + 1) % TRAIL;
-      trailOrigin.set(0, 0.7, 0.4).applyMatrix4(player.matrixWorld);
-      // In flight the camera is right behind, so start particles around the rocket's outline, not inside it
-      const a = Math.random() * Math.PI * 2, r = t.style === "glow" ? 0.85 : flying ? rand(0.6, 1.15) : Math.random() * 0.75;
-      trailPos[i * 3] = trailOrigin.x + Math.cos(a) * r;
-      trailPos[i * 3 + 1] = trailOrigin.y + Math.sin(a) * r * 0.9;
-      trailPos[i * 3 + 2] = trailOrigin.z + rand(-0.2, 0.4);
-      let vx = rand(-0.5, 0.5), vy = rand(-0.5, 0.5), vz = rand(5, 8), life = rand(0.4, 0.6);
-      switch (t.style) {
-        case "flame": vy = rand(1.5, 3.5); life = rand(0.3, 0.5); break;
-        case "water": vy = rand(-2.5, -0.8); life = rand(0.5, 0.8); break;
-        case "mist": vz = rand(2.5, 4.5); vx *= 1.5; vy *= 1.5; life = rand(0.9, 1.3); break;
-        case "wind": vz = rand(16, 22); vx = rand(-1.5, 1.5); life = rand(0.25, 0.4); break;
-        case "spark": vz = rand(3, 6); life = rand(0.08, 0.18); break;
-        case "smoke": vz = rand(3, 5); vy = rand(0.3, 1.2); life = rand(0.9, 1.4); break;
-        case "sparkle": vz = rand(4, 7); life = rand(0.4, 0.7); break;
-      }
-      if (flying && t.style !== "wind") { vz *= 0.45; life *= 1.3; }   // drift back slower so they stay in view longer
-      trailVel[i * 3] = vx; trailVel[i * 3 + 1] = vy; trailVel[i * 3 + 2] = vz;
-      trailMax[i] = trailLife[i] = life;
-    }
-    function updateTrail(dt, now, emitting, flying) {
-      const t = look.trail;
-      trailPoints.visible = !!t;
-      auraGlow.visible = !!t && emitting;
-      if (!t) return;
-      // Glow: gentle pulse; flames flicker, sparks crackle
-      const pulse = t.style === "flame" ? 0.75 + Math.random() * 0.25 : t.style === "spark" ? (Math.random() < 0.3 ? 1 : 0.45)
-        : 0.8 + 0.2 * Math.sin(now / 260);
-      auraGlowMat.color.setHex(t.color);
-      auraGlowMat.opacity = (flying ? 0.5 : 0.3) * pulse * (t.style === "smoke" ? 0.6 : 1);
-      // Bigger, brighter and denser in flight, where the trail is seen from right behind
-      // (smoke and mist stay smaller and dimmer so they never hide incoming obstacles)
-      const soft = t.style === "smoke" || t.style === "mist";
-      trailMat.size = (TRAIL_SIZE[t.style] || 0.4) * (flying ? (soft ? 1.15 : 1.6) : 1);
-      if (emitting) {
-        trailAcc += dt * (t.style === "spark" ? 90 : t.style === "mist" || t.style === "smoke" ? 30 : 55) * (flying ? 1.6 : 1);
-        while (trailAcc >= 1) { trailAcc -= 1; emitTrail(flying); }
-      }
-      const boost = flying ? (t.style === "spark" || t.style === "wind" ? 1.8 : soft ? 0.8 : 1.35) : 1;
-      const cr = ((t.color >> 16) & 255) / 255, cg = ((t.color >> 8) & 255) / 255, cb = (t.color & 255) / 255;
-      for (let i = 0; i < TRAIL; i++) {
-        if (trailLife[i] <= 0) { trailCol[i * 3] = trailCol[i * 3 + 1] = trailCol[i * 3 + 2] = 0; continue; }
-        trailLife[i] -= dt;
-        if (t.style === "spark") {   // jittery electric flashes
-          trailPos[i * 3] += rand(-0.15, 0.15); trailPos[i * 3 + 1] += rand(-0.15, 0.15);
-        }
-        trailPos[i * 3] += trailVel[i * 3] * dt; trailPos[i * 3 + 1] += trailVel[i * 3 + 1] * dt; trailPos[i * 3 + 2] += trailVel[i * 3 + 2] * dt;
-        const f = Math.max(0, trailLife[i] / trailMax[i]);   // 1 when born, 0 when gone
-        let k = f * 0.7, r = cr, g = cg, b = cb;
-        if (t.style === "flame") { r = 1; g = 0.35 + 0.6 * f * cg + 0.3 * f; b = 0.15 * f; }          // yellow core fading to red
-        else if (t.style === "mist") k = f * 0.3;
-        else if (t.style === "smoke") k = f * 0.35;
-        else if (t.style === "sparkle") k = f * (0.4 + 0.6 * Math.abs(Math.sin(now * 0.02 + i * 1.7)));
-        else if (t.style === "spark") k = Math.random() < 0.35 ? 1 : 0.2;
-        k *= boost;
-        trailCol[i * 3] = Math.min(1, r * k); trailCol[i * 3 + 1] = Math.min(1, g * k); trailCol[i * 3 + 2] = Math.min(1, b * k);
-      }
-      trailGeo.attributes.position.needsUpdate = true;
-      trailGeo.attributes.color.needsUpdate = true;
     }
 
     // ---------- Home screen hero on tall (phone) screens ----------
@@ -400,36 +247,6 @@
     const debrisKinds = Object.keys(debris);
     const bitGeo = new THREE.TetrahedronGeometry(0.12);
 
-    // ---------- Laser beam visuals ----------
-    // Seen from behind the rocket the beam points straight away from the camera, so it needs to be bright and
-    // thick near the rocket, with a flash at the Chog's eyes and a burst where it ends, to read as a shot.
-    const BEAM_LIFE = 0.35;
-    // Drawn over the rider (no depth test): the beam leaves the Chog's eyes, which face away from the camera
-    const fx = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false };
-    const beamMat = new THREE.MeshBasicMaterial(Object.assign({ color: 0xffe4e4, opacity: 1 }, fx));
-    const glowMat = new THREE.MeshBasicMaterial(Object.assign({ color: 0xff2a2a, opacity: 0.5 }, fx));
-    const hazeMat = new THREE.MeshBasicMaterial(Object.assign({ color: 0xff4d4d, opacity: 0.16 }, fx));
-    const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
-    const beams = new THREE.Group();
-    [-0.14, 0.14].forEach(x => {
-      const core = new THREE.Mesh(beamGeo, beamMat); core.scale.set(0.08, 1, 0.08); core.position.x = x;
-      beams.add(core);
-      const glow = new THREE.Mesh(beamGeo, glowMat); glow.scale.set(0.22, 1, 0.22); glow.position.x = x;
-      beams.add(glow);
-    });
-    const haze = new THREE.Mesh(beamGeo, hazeMat); haze.scale.set(G.laserRadius * 0.75, 1, G.laserRadius * 0.75);
-    beams.add(haze);
-    beams.rotation.x = Math.PI / 2;
-    beams.visible = false;
-    beams.traverse(o => { o.renderOrder = 20; });
-    scene.add(beams);
-    const flashMat = () => new THREE.SpriteMaterial(Object.assign({ map: dotTex, color: 0xff4040, opacity: 0 }, fx));
-    const muzzle = new THREE.Sprite(flashMat()), impact = new THREE.Sprite(flashMat());
-    muzzle.visible = impact.visible = false;
-    muzzle.renderOrder = impact.renderOrder = 21;
-    scene.add(muzzle); scene.add(impact);
-    let beamLife = 0;
-
     // ---------- Pickups (js/pickups.js), Radar outlines, Dash ram glow ----------
     const radarMat = new THREE.MeshBasicMaterial({ color: 0x4fe0c5, wireframe: true, transparent: true, opacity: 0.6,
       fog: false, depthWrite: false });
@@ -441,7 +258,7 @@
     player.add(ramGlow);
     let flashTimer = 0;
     const sparkMats = {};
-    const pickups = root.ChogPickups.create(scene, {
+    const pickups = root.DashPickups.create(scene, {
       player: () => player.position, hitOffsetY: HIT_OFFSET_Y, boundX: BOUND_X, boundY: BOUND_Y,
       // The rocket and rider's shape (relative to the player), so pickups are collected wherever they touch:
       // the hull from nose tip to nozzle, and the rider sprite above the cockpit
@@ -483,15 +300,13 @@
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
       if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) { if (paused && !counting) resume(); else pause(); return; }
       if ((e.code === "Space" || e.code === "Enter") && !e.repeat) onPress();
-      if ((e.code === "KeyE" || e.code === "KeyL") && !e.repeat) fireLaser();
     });
     window.addEventListener("keyup", e => { keys[e.code] = false; });
     // Leaving the game (another window, another tab, the phone's home screen) pauses the run
     window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; pause(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 
-    // Touch: a finger drags the rocket. Laser Eyes has its own button (bottom right, under the right thumb), so no
-    // multi-finger gesture is needed (phones read two fingers as pinch-zoom)
+    // Touch: a finger drags the rocket
     const fingers = new Set();
     renderer.domElement.addEventListener("pointerdown", e => {
       if (state === "menu") return;
@@ -504,25 +319,6 @@
       }
       onPress();
     });
-    // The laser button fires on touch-down (no delay) and never starts a drag or a zoom. Both pointer and touch events
-    // are handled (some in-app wallet browsers only send one of them); a press fires once.
-    // A tap sends a pointer event and a touch event a few ms apart: the second one of the same tap is skipped,
-    // while quick repeated taps still each fire
-    let lastLaserPress = { type: "", t: 0 };
-    const pressLaser = e => {
-      e.preventDefault(); e.stopPropagation();
-      const t = performance.now(), kind = e.type === "touchstart" ? "touch" : "pointer";
-      const same = kind !== lastLaserPress.type && t - lastLaserPress.t < 80;
-      lastLaserPress = { type: kind, t };
-      if (!same) fireLaser();
-    };
-    hud.laserBox.addEventListener("pointerdown", pressLaser);
-    hud.laserBox.addEventListener("touchstart", pressLaser, { passive: false });
-    hud.laserBox.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
-    // Touch screens get the round button even when the browser doesn't report a coarse pointer (some phones and
-    // in-app browsers don't), so the laser is never left as an untappable keyboard hint
-    // (not on laptops with a touch screen, where the mouse or trackpad is the main pointer)
-    if (("ontouchstart" in window || (navigator.maxTouchPoints || 0) > 0) && !matchMedia("(pointer: fine)").matches) document.body.classList.add("touch");
     // iOS Safari: no pinch or double-tap zoom while playing
     ["gesturestart", "dblclick"].forEach(ev => document.addEventListener(ev, e => { if (state !== "menu") e.preventDefault(); }, { passive: false }));
     window.addEventListener("pointermove", e => {
@@ -557,15 +353,15 @@
     const vel = { x: 0, y: 0 };
     const safe = { x: 0, y: 0 };
     let shake = 0, idleY = 0, runTime = 0, newBestShown = false;
-    let laserCharges = 0, laserUsed = 0, nearMisses = 0, nearTimer = 0;
+    let nearMisses = 0, nearTimer = 0;
     // Pause: the world freezes; Resume counts down 3, 2, 1 before the run goes on. Paused time doesn't count as run time.
     let paused = false, counting = false, pausedAt = 0, countTimer = null;
     // New high score: the rocket is drawn on its own into the celebration screen (see celebrate)
     let celebrating = false;
-    let setup = { laserCharges: 0, multiplier: 1, modeLabel: "", showScore: false };
+    let setup = { bestToBeat: 0 };
 
     const meters = () => Math.floor(distance / G.unitsPerMeter);
-    const baseSpeed = () => root.ChogTraits.speedAt(meters());
+    const baseSpeed = () => root.DashRules.speedAt(meters());
     // Past the early ramp the world keeps speeding up. To stay fair: obstacles spawn further ahead
     // (about 2.4 s of warning), groups never get closer in time than at rampSpeed, and steering scales up.
     const speedScale = () => Math.max(1, baseSpeed() / G.rampSpeed);
@@ -587,7 +383,7 @@
       clearField();
       distance = 0; sinceSpawn = 0; nextSpacing = START_SPACING;
       vel.x = vel.y = 0; safe.x = safe.y = 0; pointerTarget.x = pointerTarget.y = 0;
-      laserCharges = setup.laserCharges; laserUsed = 0; nearMisses = 0;
+      nearMisses = 0;
       runTime = 0;
       newBestShown = false;
       hud.newBest.classList.remove("show");
@@ -606,7 +402,7 @@
     function toMenu() {
       if (paused || counting) finishPause();
       stopCelebrate();
-      if (root.ChogAudio) { root.ChogAudio.setEngine(false, 0, false); root.ChogAudio.setZone(0); }
+      if (root.DashAudio) { root.DashAudio.setEngine(false, 0, false); root.DashAudio.setZone(0); }
       clearField();
       pickups.reset();
       state = "menu";
@@ -632,7 +428,7 @@
       else pausedAt = performance.now();
       paused = true;
       for (const k in keys) keys[k] = false;
-      if (root.ChogAudio) root.ChogAudio.setEngine(false, 0, false);
+      if (root.DashAudio) root.DashAudio.setEngine(false, 0, false);
       hud.pauseDist.textContent = meters().toLocaleString() + " m";
       hud.pauseBox.classList.add("show");
       document.body.classList.add("paused");
@@ -695,7 +491,7 @@
       hud.zoneBanner.style.opacity = 0;
       deadAt = performance.now();
       sfx("crash");
-      if (root.ChogAudio) root.ChogAudio.setEngine(false, 0, false);
+      if (root.DashAudio) root.DashAudio.setEngine(false, 0, false);
       shake = 0.35;
       player.visible = false;
       burst(player.position, [hullMat, trimMat], 28, 6);
@@ -703,15 +499,14 @@
       if (hooks.onEnd) hooks.onEnd({
         meters: m,
         durationMs: Math.round(deadAt - runStartedAt),
-        score: root.ChogTraits.computeScore(m, setup.multiplier),
-        laserUsed, nearMisses,
+        nearMisses,
         stardust: pickups.stats().stardust,
         powerups: pickups.stats().powerups, horns: pickups.stats().horns, livesUsed: pickups.stats().livesUsed,
         bankLivesUsed: pickups.stats().bankUsed,
       });
     }
 
-    // ---------- New high score: the rocket and its Chog fly off into the light on the celebration screen ----------
+    // ---------- New high score: the rocket and its rider fly off into the light on the celebration screen ----------
     // The player is moved into a small scene of its own and drawn into the screen's own canvas (transparent, so the
     // page's background shows behind it), then put back when the screen closes. Seen from behind, as in flight: it rises
     // in from the bottom, holds for a moment, then flies away north into the distance until it's gone.
@@ -779,53 +574,6 @@
       player.visible = state !== "dead";
     }
 
-    // ---------- Laser Eyes ----------
-    function fireLaser() {
-      if (state !== "playing" || paused || laserCharges <= 0) return;
-      sfx("laser");
-      laserCharges--;
-      laserUsed++;
-      const ox = player.position.x, oy = player.position.y + rider.position.y;
-      // The beam pierces everything in its path, huge asteroids included, out to its full range
-      const stopZ = -G.laserRange;
-      const inPath = o => {
-        const dx = o.mesh.position.x - ox, dy = o.mesh.position.y - oy, r = G.laserRadius + o.hitR * 0.8;
-        return o.mesh.position.z < 1 && o.mesh.position.z > -G.laserRange && dx * dx + dy * dy < r * r;
-      };
-      let hits = 0;
-      obstacles = obstacles.filter(o => {
-        if (inPath(o)) {
-          hits++;
-          burst(o.mesh.position, [o.mesh.material], o.huge ? 24 : 10, o.huge ? 9 : 5);   // a huge one breaks into more pieces
-          scene.remove(o.mesh);
-          return false;
-        }
-        return true;
-      });
-      const len = Math.max(1, -stopZ - 0.3);
-      beams.scale.set(1, len, 1);
-      beams.position.set(ox, oy, -0.3 - len / 2);
-      beams.visible = true;
-      muzzle.position.set(ox, oy, -0.5); muzzle.visible = true;
-      impact.position.set(ox, oy, stopZ); impact.visible = true;
-      impact.userData.big = hits > 0;   // a bigger burst when it hit something
-      beamLife = BEAM_LIFE;
-      // A blast for what it destroyed (nothing in the path: just the zap)
-      if (hits) setTimeout(() => sfx("laserHit"), 60);
-      shake = Math.max(shake, 0.07);   // a small kick
-      hud.laserFlash.classList.remove("on"); void hud.laserFlash.offsetWidth; hud.laserFlash.classList.add("on");
-      updateLaserHud();
-      // The HUD counter flashes so the shot is felt even when nothing is in the path
-      hud.laserBox.classList.remove("fire"); void hud.laserBox.offsetWidth; hud.laserBox.classList.add("fire");
-    }
-
-    function updateLaserHud() {
-      const on = setup.laserCharges > 0;
-      hud.laserBox.style.display = on ? "flex" : "none";
-      setText(hud.laser, laserCharges + "/" + setup.laserCharges);
-      hud.laserBox.classList.toggle("empty", laserCharges <= 0);
-    }
-
     // ---------- Obstacles ----------
     function makeObstacle(rules) {
       rules = rules || ZONE_RULES.outer;
@@ -867,7 +615,7 @@
       // Breather around zone boundaries: nothing to dodge while flying through a warp gate
       if (nearBoundary(m + Math.floor(-z / G.unitsPerMeter))) { nextSpacing = currentSpacing(); return; }
       // Use the zone the group will be in when it reaches the rocket
-      const rules = zoneRulesAt(root.ChogTraits.zoneAt(m + Math.floor(-z / G.unitsPerMeter)), G.zones);
+      const rules = zoneRulesAt(root.DashRules.zoneAt(m + Math.floor(-z / G.unitsPerMeter)), G.zones);
       for (let n = 0; n < count; n++) {
         const o = makeObstacle(rules);
         for (let t = 0; t < 8; t++) {
@@ -896,12 +644,12 @@
     let gates = [], gateFor = -1, zoneFlashTimer = 0;
 
     function updateGates(dt, speed) {
-      const m = meters(), z = root.ChogTraits.zoneAt(m);
+      const m = meters(), z = root.DashRules.zoneAt(m);
       const remaining = z.endMeters - m;
       // Lead grows with speed so the gate always shows up a couple of seconds ahead
       if (remaining <= Math.max(GATE_LEAD_M, -spawnZ() / G.unitsPerMeter) && gateFor !== z.number) {
         gateFor = z.number;
-        const next = root.ChogTraits.zoneAt(z.endMeters + 1);
+        const next = root.DashRules.zoneAt(z.endMeters + 1);
         const gate = scenery.makeGate(next.zone.id);
         gate.position.set(0, HIT_OFFSET_Y, -remaining * G.unitsPerMeter);
         scene.add(gate);
@@ -919,19 +667,19 @@
     }
 
     function nearBoundary(arrivalM) {
-      const z = root.ChogTraits.zoneAt(arrivalM);
+      const z = root.DashRules.zoneAt(arrivalM);
       const b = BREATHER_M * speedScale();
       return (z.number > 1 && z.intoZone < b) || z.endMeters - arrivalM < b;
     }
 
     function checkZone() {
-      const z = root.ChogTraits.zoneAt(meters());
+      const z = root.DashRules.zoneAt(meters());
       const key = z.index + ":" + z.loop;
       if (key === zoneKey) return;
       const crossing = zoneKey !== null;   // null at the start of a run
       zoneKey = key;
       scenery.setZone(z.zone.id, false, crossing);
-      if (root.ChogAudio) root.ChogAudio.setZone(z.index);   // the ambient chord follows the zone
+      if (root.DashAudio) root.DashAudio.setZone(z.index);   // the ambient chord follows the zone
       hud.zoneBanner.innerHTML = "";
       if (crossing) {
         const pre = document.createElement("div"); pre.className = "pre"; pre.textContent = "ENTERING";
@@ -953,20 +701,13 @@
     // ---------- HUD ----------
     // Only touch the page when a value actually changes, to avoid layout work every frame
     function setText(el, text) { if (el._text !== text) { el._text = text; el.textContent = text; } }
-    function setDisplay(el, on) { const v = on ? "block" : "none"; if (el._display !== v) { el._display = v; el.style.display = v; } }
     function updateHud(speed) {
       const m = meters();
       setText(hud.dist, m + " m");
       setText(hud.speed, "x" + ((speed || G.baseSpeed) / G.baseSpeed).toFixed(1));
-      setText(hud.mode, setup.modeLabel);
-      setText(hud.zoneLabel, zoneText(root.ChogTraits.zoneAt(m)));
-      setDisplay(hud.score, setup.showScore);
-      setText(hud.score, "Total " + root.ChogTraits.computeScore(m, setup.multiplier) +
-        " m  (" + m + " m x" + setup.multiplier.toFixed(2) + ")");
-      updateLaserHud();
-      // Passing your best (distance in practice, total distance for a Chog): celebrate once per run
-      const value = setup.showScore ? root.ChogTraits.computeScore(m, setup.multiplier) : m;
-      if (state === "playing" && !newBestShown && setup.bestToBeat > 0 && value > setup.bestToBeat) {
+      setText(hud.zoneLabel, zoneText(root.DashRules.zoneAt(m)));
+      // Passing your best: celebrate once per run
+      if (state === "playing" && !newBestShown && setup.bestToBeat > 0 && m > setup.bestToBeat) {
         newBestShown = true;
         hud.newBest.innerHTML = '<div class="nb-t">NEW BEST!</div><div class="nb-s">Past your ' + Number(setup.bestToBeat).toLocaleString() + " m</div>";
         hud.newBest.classList.remove("show"); void hud.newBest.offsetWidth; hud.newBest.classList.add("show");
@@ -988,7 +729,7 @@
 
       const speed = state === "dead" ? 0 : (playing ? baseSpeed() * pickups.speedFactor() : G.baseSpeed * 0.3);
       if (playing) runTime += dt;
-      pickups.update(dt, speed, runTime, root.ChogTraits.zoneAt(meters()).zone.id, playing);
+      pickups.update(dt, speed, runTime, root.DashRules.zoneAt(meters()).zone.id, playing);
       const dashing = playing && pickups.dashing();
       document.body.classList.toggle("dashing", dashing);
       document.body.classList.toggle("slowmo", playing && pickups.slowed());
@@ -999,7 +740,7 @@
       if (zoneFlashTimer > 0) { zoneFlashTimer -= dt; hud.zoneFlash.style.opacity = Math.max(0, zoneFlashTimer / 0.9 * 0.55).toFixed(2); }
       if (bannerTimer > 0) { bannerTimer -= dt; hud.zoneBanner.style.opacity = clamp(bannerTimer / 0.6, 0, 1).toFixed(2); }
 
-      // Debris bits from crashes and laser hits
+      // Debris bits from crashes and smashed obstacles
       bits = bits.filter(b => {
         b.life -= dt;
         b.mesh.position.addScaledVector(b.v, dt);
@@ -1011,7 +752,7 @@
 
       // Flame and exhaust: bigger while thrusting
       const power = celebrating ? 0.85 : state === "dead" ? 0 : (playing ? 0.55 + (thrusting ? 0.45 : 0) + (dashing ? 1.2 : 0) : 0.5);
-      flameMat.color.setHex(dashing ? 0x4fd1c5 : look.flame);
+      flameMat.color.setHex(dashing ? 0x4fd1c5 : 0xffb84d);
       ramGlow.visible = dashing;
       if (dashing) ramGlow.material.opacity = 0.25 + Math.random() * 0.15;
       // Blink while protected after using a life
@@ -1026,29 +767,11 @@
         while (emitAcc >= 1) { emitAcc -= 1; emitExhaust(thrusting); }
       }
       updateExhaust(dt);
-      updateTrail(dt, now, state !== "dead" && player.visible, state === "playing" || state === "ready");
       // Engine hum follows speed (updated a few times a second)
       engineTimer -= dt;
-      if (engineTimer <= 0 && root.ChogAudio) {
+      if (engineTimer <= 0 && root.DashAudio) {
         engineTimer = 0.12;
-        root.ChogAudio.setEngine(playing, (baseSpeed() - G.baseSpeed) / (G.rampSpeed * 2), playing && pickups.dashing());
-      }
-      const halo = extras.getObjectByName("halo");
-      if (halo) halo.position.y = 2.2 + Math.sin(now / 400) * 0.05;
-
-      // Laser beam fade
-      if (beamLife > 0) {
-        beamLife -= dt;
-        const k = Math.max(0, beamLife / BEAM_LIFE), age = 1 - k;
-        beamMat.opacity = Math.min(1, k * 1.4);
-        glowMat.opacity = 0.5 * k;
-        hazeMat.opacity = 0.16 * k;
-        beams.children.forEach(c => { c.scale.x = c.scale.z = (c.material === hazeMat ? G.laserRadius * 0.75 : c.material === glowMat ? 0.22 : 0.08) * (0.6 + 0.4 * k); });
-        muzzle.scale.setScalar(1.2 + age * 2.2); muzzle.material.opacity = k;
-        const s0 = impact.userData.big ? 7 : 3.5;
-        impact.scale.setScalar(s0 * (0.5 + age)); impact.material.opacity = k * (impact.userData.big ? 1 : 0.6);
-        impact.position.z += speed * dt;   // the hit point travels with the world
-        if (beamLife <= 0) beams.visible = muzzle.visible = impact.visible = false;
+        root.DashAudio.setEngine(playing, (baseSpeed() - G.baseSpeed) / (G.rampSpeed * 2), playing && pickups.dashing());
       }
 
       if (state === "ready" || state === "menu") {
@@ -1201,16 +924,14 @@
       perfTime = perfFrames = 0;
     }
 
-    // Prepare every material once now, so the first crash, laser or debris doesn't freeze the game
+    // Prepare every material once now, so the first crash or debris doesn't freeze the game
     function warmUp() {
       const temp = [new THREE.Mesh(rockGeos[0], rockMat), new THREE.Mesh(rockGeos[1], radarMat)].concat(Object.values(debris).map(d => new THREE.Mesh(d.geo, d.mat)));
       ramGlow.visible = true;
       temp.forEach((m, i) => { m.position.set(i * 3 - 3, 0, -40); scene.add(m); });
-      beams.visible = true;
       renderer.compile(scene, camera);
       renderer.render(scene, camera);
       temp.forEach(m => scene.remove(m));
-      beams.visible = false;
       ramGlow.visible = false;
     }
 
@@ -1228,11 +949,9 @@
     frame();
 
     return {
-      // opts: { riderCanvas, riderPoses: { side, back }, look, laserCharges, multiplier, modeLabel, showScore, bestToBeat, bankLives }
+      // opts: { bestToBeat, bankLives }
       configure(opts) {
         setup = Object.assign({}, setup, opts);
-        if (opts.riderCanvas) setRiderCanvas(opts.riderCanvas, opts.riderPoses);
-        if ("look" in opts) applyLook(opts.look);
         if ("bankLives" in opts) pickups.setBank(opts.bankLives);
       },
       toReady, toMenu, start,
@@ -1247,7 +966,7 @@
       pause, resume, endRun, celebrate, stopCelebrate,
       get paused() { return paused; },
       // Test hooks, used by the automated browser tests only
-      _debug: { camera, rider, look: () => look, trailLive: () => Array.from(trailLife).filter(l => l > 0).length, extras, gates: () => gates, obstacles: () => obstacles, player, fireLaser, laserCharges: () => laserCharges, beamOn: () => beams.visible, pickups, runTime: () => runTime,
+      _debug: { camera, rider, gates: () => gates, obstacles: () => obstacles, player, pickups, runTime: () => runTime,
         speed: () => (state === "playing" ? baseSpeed() * pickups.speedFactor() : 0), newBestShown: () => newBestShown,
         setMeters(m) { distance = m * G.unitsPerMeter; }, spawnAt(x, y, z, huge) {
         const o = makeObstacle(); o.vx = o.vy = 0; o.huge = !!huge; o.mesh.position.set(x, y, z); scene.add(o.mesh); obstacles.push(o); return o;
@@ -1255,5 +974,5 @@
     };
   }
 
-  root.ChogGame = { init };
+  root.DashGame = { init };
 })(window);

@@ -11,7 +11,7 @@ const { dispatch, ROUTES } = require("../lib/http.js");
 const ROOT = path.join(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json",
   ".png": "image/png", ".svg": "image/svg+xml", ".md": "text/plain", ".mp3": "audio/mpeg" };
-const PUBLIC = ["/index.html", "/admin.html", "/css/", "/js/", "/audio/"];   // only these are served as static files
+const PUBLIC = ["/index.html", "/css/", "/js/", "/audio/"];   // only these are served as static files
 
 function startServer({ port = 3000, handlers } = {}) {
   const server = http.createServer(async (req, res) => {

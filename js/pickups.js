@@ -10,7 +10,7 @@
  * Tuning lives in js/config.js (game.pickups).
  */
 (function (root) {
-  const P = root.ChogConfig.game.pickups;
+  const P = root.DashConfig.game.pickups;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   const TYPES = {
@@ -173,13 +173,13 @@
     return c;
   }
 
-  const sfx = name => { if (root.ChogAudio) root.ChogAudio.play(name); };
+  const sfx = name => { if (root.DashAudio) root.DashAudio.play(name); };
 
   // ---------- Pickup system ----------
   // api: { player() -> Vector3, hitOffsetY, boundX, boundY, spawnZ, despawnZ, nova(), sparkle(pos, colorHex) }
   // Does a pickup touch the rocket or its rider this frame? Checked along the pickup's whole move this frame
   // (so fast flying can't skip one), against: a ball at the rocket's middle (as before), the hull from nose to
-  // nozzle, and the rider sprite. So Stardust is claimed whether it hits the Chog or the rocket.
+  // nozzle, and the rider sprite. So Stardust is claimed whether it hits the rider or the rocket.
   function touches(item, s, prevZ, p, py, B) {
     const ir = item.kind === "power" ? 0.7 : item.kind === "horn" ? 0.65 : 0.6;   // the pickup's own size
     const zlo = Math.min(prevZ, s.z), zhi = Math.max(prevZ, s.z);
@@ -211,7 +211,7 @@
     const active = {}, activeMax = {};
     let lives = 0, meter = 0, runDust = 0, revive = 0;
     let runPowerups = 0, runHorns = 0, livesUsed = 0;   // counted for quests
-    // Streak lives (Chog holders): a banked stock from quest streaks, on top of the Stardust lives and the cap.
+    // Streak lives: a banked stock from quest streaks, on top of the Stardust lives and the cap.
     // Spent only after the run's Stardust lives are gone; what's left stays in the bank.
     let bankStart = 0, bankLives = 0, bankUsed = 0;
     let nextDust = 0, nextPower = 0, nextHorn = 0;
@@ -481,5 +481,5 @@
     };
   }
 
-  root.ChogPickups = { create, TYPES, allowedTypes, pickType, icons: { iconCanvas, bubbleCanvas, stardustCanvas, hornCanvas } };
+  root.DashPickups = { create, TYPES, allowedTypes, pickType, icons: { iconCanvas, bubbleCanvas, stardustCanvas, hornCanvas } };
 })(window);

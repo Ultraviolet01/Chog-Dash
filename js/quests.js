@@ -1,15 +1,14 @@
 /*
- * Quests (Chog NFT holders only): 3 daily quests (easy, medium, hard) and 1 weekly quest, the same for
- * every player, chosen from the date. Completing a quest earns its badge; finishing all three dailies on
- * consecutive days builds a streak, which earns streak badges. Rewards are badges only.
+ * Quests: 3 daily quests (easy, medium, hard) and 1 weekly quest, the same for every player, chosen from the date.
+ * Completing a quest earns its badge; finishing all three dailies on consecutive days builds a streak, which earns
+ * streak badges and streak lives. Pure rules only; the player's progress is kept on the device (js/progress.js).
  *
- * Shared by the browser (display) and the server (the server alone decides progress, from validated runs).
  * Days and weeks change at 00:00 UTC; weeks start on Monday.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./traits.js"));
-  else root.ChogQuests = factory(root.ChogTraits);
-})(typeof self !== "undefined" ? self : this, function (Traits) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./rules.js"));
+  else root.DashQuests = factory(root.DashRules);
+})(typeof self !== "undefined" ? self : this, function (Rules) {
   // metric: what a run contributes. scope "run": one run must reach the target; "day"/"week": runs add up.
   // Run stats used: meters, zone (1 = Outer Space, 2 = Asteroid Belt, ...), stardust, powerups, horns,
   // nearMisses, cleanSeconds (seconds flown if no life was used, else 0), flySeconds (seconds flown), runs (always 1).
@@ -64,7 +63,7 @@
     { id: "w-horns-5", title: "Horn hunter", desc: "Collect 5 Golden Horns this week", metric: "horns", scope: "week", target: 5 },
   ];
   const STREAKS = [3, 7, 14, 30];   // Streak badge tiers: days in a row
-  // A day counts toward the streak when all 3 dailies are done AND validated Chog runs that day add up to 5 minutes
+  // A day counts toward the streak when all 3 dailies are done AND the runs that day add up to 5 minutes
   const STREAK_PLAY_MS = 5 * 60000;
   // Streak lives: every 7th day in a row banks lives: 7 days -> 1, 14 -> 3, 21 -> 5, 28 -> 7 ... A broken streak
   // starts counting again from day 1, so the rewards can be earned again.
@@ -140,10 +139,6 @@
     const k = tierIndex(id, rec) + 1, steps = tierSteps(id);
     return k < steps.length ? { tier: TIERS[k], at: steps[k], have: tierValue(id, rec) } : null;
   }
-  // Rarity label from the share of quest players who have a badge (0-100)
-  function rarity(pct) {
-    return pct < 5 ? "Ultra rare" : pct < 15 ? "Very rare" : pct < 35 ? "Rare" : pct < 60 ? "Uncommon" : "Common";
-  }
 
   // ---------- Dates ----------
   const DAY_MS = 86400000;
@@ -162,12 +157,12 @@
   function weeklyFor(t) { return ALL[at(WEEKLY, weekNumber(t)).id]; }
 
   // ---------- Progress ----------
-  // Turns a validated run into the numbers quests count
+  // Turns a run into the numbers quests count
   function runStats(run, cfg) {
     const meters = Math.max(0, Math.floor(run.meters || 0));
     return {
       meters,
-      zone: Traits.zoneAt(meters, cfg).number,
+      zone: Rules.zoneAt(meters, cfg).number,
       stardust: Math.max(0, Math.floor(run.stardust || 0)),
       powerups: Math.max(0, Math.floor(run.powerups || 0)),
       horns: Math.max(0, Math.floor(run.horns || 0)),
@@ -220,20 +215,19 @@
     out[day] = { done: st.done.length, min: Math.floor((st.playMs || 0) / 60000), counted: dayCounts(st) };
     return out;
   }
-  // ---------- One run, and the player's quest screen (shared by the server and the browser demo) ----------
+  // ---------- One run, and the player's quest screen ----------
   // rec: { quest, badges, streak, log, lives } as stored for a player (any may be null).
-  // Returns { rec: the updated record, result: what the run earned, newlyOwned: badge ids owned for the first time }.
+  // Returns { rec: the updated record, result: what the run earned }.
   // result: { completed, badges: [{ id, tier }] that reached a new tier, streak, today, playMsToday, streakDay, livesEarned }
   function progressRun(rec, stats, t) {
     const day = dayNumber(t);
     const { state, completed } = applyRun(rec.quest, stats, t);
-    const badges = Object.assign({}, rec.badges), tierUps = [], newlyOwned = [];
+    const badges = Object.assign({}, rec.badges), tierUps = [];
     const award = (id, change) => {
       const before = tierIndex(id, badges[id]);
       badges[id] = change(Object.assign({ first: t }, badges[id]));
       const after = tierIndex(id, badges[id]);
       if (after > before) tierUps.push({ id, tier: after });
-      if (before < 0 && after >= 0) newlyOwned.push(id);
     };
     completed.forEach(id => award(id, r => Object.assign(r, { count: (r.count || 0) + 1 })));
     // The streak grows once per day, on the run that makes the day count (3 dailies + 5 minutes flown)
@@ -248,7 +242,6 @@
     return {
       rec: { quest: state, badges, streak, log: logDay(rec.log, day, state), lives },
       result: { completed, badges: tierUps, streak: currentStreak(streak, t), today: state.done.length, playMsToday: state.playMs, streakDay, livesEarned },
-      newlyOwned,
     };
   }
 
@@ -261,16 +254,14 @@
       next: next && { tier: next.tier.id, at: next.at, have: next.have } });
   }
 
-  // The Quests screen for a player. extra: { pin, players, owners: { [badge id]: number of owners } }
-  function questView(rec, t, extra) {
-    const x = extra || {}, day = dayNumber(t), week = weekNumber(t);
+  // The Quests screen for a player. rec.pin: the badge pinned to the run card
+  function questView(rec, t) {
+    const day = dayNumber(t), week = weekNumber(t);
     const state = rec.quest, badges = rec.badges, streak = rec.streak, log = rec.log;
     const today = state && state.day === day ? state : null, thisWeek = state && state.week === week ? state : null;
     const view = (q, progress, done) => ({ id: q.id, title: q.title, desc: q.desc, difficulty: q.difficulty, kind: q.kind,
       target: q.target, progress: Math.min(q.target, progress || 0), done: !!done, badge: badgeView(q.id, badges && badges[q.id]) });
     const w = weeklyFor(t), cur = currentStreak(streak, t), ids = allBadges().map(b => b.id);
-    const rarity = {};
-    ids.forEach(id => { rarity[id] = x.players ? Math.round((1000 * ((x.owners && x.owners[id]) || 0)) / x.players) / 10 : 0; });
     return {
       daily: dailyFor(t).map(q => view(q, today && today.daily[q.id], today && today.done.includes(q.id))),
       weekly: view(w, thisWeek && (w.metric === "dailies" ? thisWeek.dailiesThisWeek : thisWeek.weekly[w.id]), thisWeek && thisWeek.weekDone.includes(w.id)),
@@ -285,8 +276,7 @@
       bestStreak: Math.max(cur, (badges && badges.streak && badges.streak.best) || 0),
       bankLives: rec.lives || 0, nextLives: nextStreakLives(cur),
       badges: ids.map(id => badgeView(id, badges && badges[id])).filter(b => b.tier >= 0),
-      rarity, players: x.players || 0,
-      pin: x.pin && badges && tierIndex(x.pin, badges[x.pin]) >= 0 ? x.pin : null,
+      pin: rec.pin && badges && tierIndex(rec.pin, badges[rec.pin]) >= 0 ? rec.pin : null,
       dailyResetAt: nextDayAt(t), weeklyResetAt: nextWeekAt(t), serverTime: t,
     };
   }
@@ -295,6 +285,6 @@
   const currentStreak = (s, t) => (s && s.lastDay != null && s.lastDay >= dayNumber(t) - 1 ? s.count : 0);
 
   return { DAILY, WEEKLY, STREAKS, STREAK_PLAY_MS, streakLives, nextStreakLives, dayCounts, ALL, TIERS, QUEST_TIER_AT, STREAK_TIER_AT, GLYPH_PATHS, SHAPE_PATHS,
-    badgeFor, allBadges, tierIndex, nextTier, rarity, dayNumber, weekNumber, nextDayAt, nextWeekAt,
+    badgeFor, allBadges, tierIndex, nextTier, dayNumber, weekNumber, nextDayAt, nextWeekAt,
     dailyFor, weeklyFor, runStats, applyRun, bumpStreak, logDay, currentStreak, progressRun, badgeView, questView };
 });
