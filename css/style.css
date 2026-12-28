@@ -893,3 +893,59 @@ body.game-over #dist { visibility: hidden; }   /* the card shows the total */
 @media (prefers-reduced-motion: reduce) { #cardBtn.hot { animation: none; box-shadow: 0 0 0 2px rgba(79,209,197,0.5); } }
 .sb-short { display: none; }
 @media (max-width: 480px) { .sb-long { display: none; } .sb-short { display: inline; } }   /* narrow phones: the three buttons share one row */
+
+/* ---------- Boost cards: pick 1 of 3 during a run (js/cards.js) ---------- */
+#boostCards { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(10,14,34,0.82), rgba(4,6,16,0.93)); padding: 16px; pointer-events: auto; }
+#boostCards.show { display: flex; animation: bcFade 0.2s ease-out; }
+@keyframes bcFade { from { opacity: 0; } to { opacity: 1; } }
+#boostCards h2 { margin: 0; font-family: 'Bungee', Impact, sans-serif; font-size: clamp(22px, 4vw, 34px); color: #ffcf4d; letter-spacing: 0.04em; text-shadow: 0 3px 0 #7a4a00; }
+#bcHand { display: flex; gap: 14px; justify-content: center; flex-wrap: nowrap; max-width: 100%; }
+.bc-card { position: relative; width: clamp(104px, 27vw, 190px); min-height: clamp(170px, 34vh, 250px); border-radius: 16px; padding: 14px 10px 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; color: #eef2ff; text-align: center;
+  background: linear-gradient(180deg, rgba(30,38,70,0.98), rgba(14,18,36,0.98)); border: 2px solid var(--rc); box-shadow: 0 0 18px -4px var(--rc), inset 0 0 22px -12px var(--rc);
+  font-family: 'Chakra Petch', sans-serif; transition: transform 0.12s, box-shadow 0.12s; animation: bcDeal 0.35s cubic-bezier(.2,1.4,.4,1) backwards; }
+@keyframes bcDeal { from { transform: translateY(40px) scale(0.85); opacity: 0; } }
+.bc-card:hover, .bc-card:focus-visible { transform: translateY(-6px); box-shadow: 0 0 28px -2px var(--rc), inset 0 0 26px -10px var(--rc); outline: none; }
+.bc-ico { width: clamp(40px, 9vw, 60px); height: clamp(40px, 9vw, 60px); filter: drop-shadow(0 0 8px var(--rc)); stroke-linejoin: round; }
+.bc-card b { font-family: 'Bungee', Impact, sans-serif; font-weight: 400; font-size: clamp(12px, 2.2vw, 16px); line-height: 1.15; }
+.bc-text { font-size: clamp(11px, 1.9vw, 14px); line-height: 1.3; color: #b9c3e0; }
+.bc-card kbd { position: absolute; bottom: 6px; font-size: 10px; color: #7c88ad; font-family: inherit; }
+.bc-rolls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.bc-rolls button { min-width: 150px; padding: 10px 16px; border-radius: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+.bc-rolls button:disabled { opacity: 0.45; cursor: default; }
+.bc-hint { margin: 0; font-size: 12px; color: #7c88ad; }
+@media (pointer: coarse) { .bc-hint, .bc-card kbd { display: none; } }
+@media (max-width: 420px) { #bcHand { gap: 8px; } .bc-card { padding: 10px 6px 14px; } }
+#shieldBox { position: absolute; left: 16px; bottom: 74px; display: none; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px;
+  background: rgba(10,16,34,0.7); border: 1px solid rgba(79,180,255,0.6); color: #9fd6ff; font-weight: 700; font-size: 16px; }
+#shieldBox svg { width: 20px; height: 20px; fill: #4fb4ff; filter: drop-shadow(0 0 6px #4fb4ff); }
+/* every card glows in its own colour, softly pulsing */
+.bc-card { animation: bcDeal 0.35s cubic-bezier(.2,1.4,.4,1) backwards, bcGlow 1.8s ease-in-out 0.4s infinite alternate;
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%), linear-gradient(180deg, rgba(30,38,70,0.98), rgba(14,18,36,0.98)); }
+.bc-card.r-epic { background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--rc) 28%, transparent), transparent 70%), linear-gradient(180deg, rgba(52,30,86,0.98), rgba(20,12,40,0.98)); }
+.bc-card b { color: var(--rc); text-shadow: 0 0 10px color-mix(in srgb, var(--rc) 60%, transparent); }
+.bc-rar { color: var(--rar); font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rar); background: color-mix(in srgb, var(--rar) 16%, transparent); text-shadow: 0 0 8px var(--rar); }
+.r-epic .bc-rar { background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 30%, transparent), color-mix(in srgb, #ff6b6b 22%, transparent)); }
+@keyframes bcGlow { from { box-shadow: 0 0 14px -2px var(--rc), inset 0 0 18px -10px var(--rc); } to { box-shadow: 0 0 30px 2px var(--rc), inset 0 0 30px -8px var(--rc); } }
+.bc-card:nth-child(2) { animation-delay: 0.06s, 0.7s; } .bc-card:nth-child(3) { animation-delay: 0.12s, 1s; }
+/* XP toward the next boost card */
+#xpBox { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; pointer-events: none;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.14em; color: #ffcf4d; text-shadow: 0 0 8px rgba(255, 207, 77, 0.5); }
+#xpBox i { width: 120px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#xpBox b { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffb84d, #ffe08a); box-shadow: 0 0 8px #ffcf4d; transition: width 0.25s ease-out; }
+#bcTimer{display:flex;align-items:center;gap:10px;width:min(360px,70vw);margin:2px auto 0}
+.bc-tbar{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.bc-tbar i{display:block;height:100%;width:100%;background:#ffcf4d;border-radius:99px;transform-origin:left;transition:transform .1s linear}
+#bcTimer span{min-width:2ch;font:700 15px/1 'Bungee',Impact,sans-serif;color:#ffcf4d;text-align:right}
+#bcTimer.low .bc-tbar i{background:#ff6b6b}#bcTimer.low span{color:#ff6b6b}
+#shieldBox.on { display: flex; }
+body.flying.picking, body.flying.picking #gameCanvas { cursor: auto; }
+body:not(.flying) #xpBox, body:not(.flying) #shieldBox { display: none; }
+@media (max-width: 600px) { #xpBox { top: 92px; } }
+@media (max-height: 450px) {
+  #xpBox { top: 52px; }
+  #zoneBanner { top: 22%; }
+  #boostCards { gap: 8px; padding: 10px; }
+  .bc-card { min-height: 0; padding-bottom: 12px; }
+}

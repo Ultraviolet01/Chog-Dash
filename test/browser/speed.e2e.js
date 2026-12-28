@@ -17,6 +17,7 @@ const launchOpts = { executablePath: process.env.CHROME_PATH || '/opt/pw-browser
   await p.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(R + 'node_modules/three/build/three.min.js'), contentType: 'application/javascript' }));
   await p.goto('file://' + R + 'index.html');
   await p.waitForFunction(() => window.DashUI && DashUI._game());
+  await p.evaluate(() => DashUI._game()._debug.cards(false));   // no boost picks here (see cards.e2e.js)
   await p.click('#playBtn'); await p.waitForTimeout(300);
   await p.keyboard.press('Space');
   await p.waitForFunction(() => DashUI._game().state === 'playing');

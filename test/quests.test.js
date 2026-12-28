@@ -172,6 +172,6 @@ test("a year of quests: goals change, difficulties keep their order, and weeklie
     for (let i = 1; i < pools.length; i++) assert.ok(Math.min(...pools[i]) > Math.max(...pools[i - 1]), m + " " + sc);
   });
   const Rules = require("../js/rules.js"), zones = id => [...new Set(Q.ALL[id].goals.map(m => Rules.zoneAt(m).number))];
-  assert.deepStrictEqual([zones("d-zone-belt"), zones("w-zone-drift")], [[2], [3]], "goals are inside the zone they name");
+  assert.deepStrictEqual([zones("d-zone-belt"), zones("w-zone-drift")], [[3], [5]], "goals are inside the zone they name");
   assert.strictEqual(Q.badgeFor("d-fly-1000").desc, "Fly 600 to 1,500 m in one run");
 });

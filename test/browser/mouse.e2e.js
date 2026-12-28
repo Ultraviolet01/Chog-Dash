@@ -16,6 +16,7 @@ const R = path.join(__dirname, '../../');
   await p.route('**/three.min.js', r => r.fulfill({ body: three, contentType: 'application/javascript' }));
   await p.goto('file://' + path.join(R, 'index.html'));
   await p.waitForTimeout(1000);
+  await p.evaluate(() => DashUI._game()._debug.cards(false));   // no boost picks here (see cards.e2e.js)
   await p.click('#playBtn'); await p.waitForTimeout(300);
   await p.mouse.click(640, 360);                       // click starts the run
   // Keep obstacles away so the run lasts through the test

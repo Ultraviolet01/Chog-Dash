@@ -49,7 +49,7 @@
     return distTable.meters[k] + (distTable.meters[k + 1] - distTable.meters[k]) * f;
   }
 
-  // Length in minutes of the k-th zone of a run (k = 0, 1, 2 ...): 2, 4, 8, 14, 22, 32 ...
+  // Length in minutes of the k-th zone of a run (k = 0, 1, 2 ...): 1, 1.25, 1.75, 2.5, 3.5, 4.75 ...
   function zoneMinutes(k, cfg) {
     const g = (cfg || config).game;
     return g.zoneFirstMinutes + g.zoneGrowthMinutes * (k * (k + 1)) / 2;

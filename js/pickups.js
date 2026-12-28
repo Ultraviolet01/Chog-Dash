@@ -215,6 +215,9 @@
     // Spent only after the run's Stardust lives are gone; what's left stays in the bank.
     let bankStart = 0, bankLives = 0, bankUsed = 0;
     let nextDust = 0, nextPower = 0, nextHorn = 0;
+    // From boost cards (js/cards.js), for this run: longer and more frequent power-ups, a Stardust pull, seconds of double Stardust
+    const noMods = () => ({ powerTime: 0, powerGap: 0, pull: 0, dustDouble: 0 });
+    let cardMod = noMods();
 
     // HUD
     const $ = id => document.getElementById(id);
@@ -297,15 +300,15 @@
       // Each power-up has its own tone; after a Mystery Box roll, the revealed power's tone follows
       if (fromMystery) { sfx("mystery"); setTimeout(() => sfx(type), 260); } else sfx(type);
       if (type === "nova") { api.nova(); popup(label, TYPES.nova.color); return type; }
-      const extending = (active[type] || 0) > 0;
-      active[type] = (extending ? active[type] : 0) + TYPES[type].seconds;
+      const extending = (active[type] || 0) > 0, secs = Math.round(TYPES[type].seconds * (1 + cardMod.powerTime) * 10) / 10;
+      active[type] = (extending ? active[type] : 0) + secs;
       activeMax[type] = active[type];
-      popup(label + (extending ? " +" + TYPES[type].seconds + "s" : ""), TYPES[type].color);
+      popup(label + (extending ? " +" + secs + "s" : ""), TYPES[type].color);
       return type;
     }
 
     function collect(item, zoneId) {
-      if (item.kind === "stardust") { sfx("stardust"); addStardust(1); api.sparkle(item.sprite.position, 0xffd27a); }
+      if (item.kind === "stardust") { sfx("stardust"); addStardust(cardMod.dustDouble > 0 ? 2 : 1); api.sparkle(item.sprite.position, 0xffd27a); }
       else if (item.kind === "horn") { runHorns++; sfx("horn"); addStardust(P.hornStardust); popup("GOLDEN HORN +" + P.hornStardust, "#ffd45a"); api.sparkle(item.sprite.position, 0xffd45a); }
       else {
         runPowerups++;
@@ -333,6 +336,7 @@
       pops = [];
       Object.keys(active).forEach(k => { active[k] = 0; });
       lives = 0; meter = 0; runDust = 0; revive = 0;
+      cardMod = noMods();
       runPowerups = 0; runHorns = 0; livesUsed = 0;
       bankLives = bankStart; bankUsed = 0;
       nextDust = P.firstAt; nextPower = P.firstAt + rand(0, 3); nextHorn = P.firstAt + rand(30, 60);
@@ -406,8 +410,9 @@
       if (playing) {
         Object.keys(active).forEach(k => { if (active[k] > 0) active[k] = Math.max(0, active[k] - dt); });
         if (revive > 0) revive = Math.max(0, revive - dt);
+        cardMod.dustDouble = Math.max(0, cardMod.dustDouble - dt);
         if (t >= nextDust) { spawnDustPattern(); nextDust = t + rand(2.5, 4.5); }
-        if (t >= nextPower) { spawnPower(zoneId); nextPower = t + rand(P.powerGapMin, P.powerGapMax); }
+        if (t >= nextPower) { spawnPower(zoneId); nextPower = t + rand(P.powerGapMin, P.powerGapMax) / (1 + cardMod.powerGap); }
         if (t >= nextHorn) { addItem("horn", null, rand(-api.boundX + 0.5, api.boundX - 0.5), rand(-api.boundY + 0.5, api.boundY - 0.5) + api.hitOffsetY, api.spawnZ()); nextHorn = t + rand(80, 140); }
       }
       const p = api.player(), py = p.y + api.hitOffsetY;
@@ -417,6 +422,8 @@
         const s = item.sprite.position;
         // Magnet: once caught, a collectible homes in on the rocket instead of flying past with the world
         if (magnet && item.kind !== "power" && !item.homing && s.z > -45 && s.z < 3 && Math.hypot(s.x - p.x, s.y - py) < P.magnetRadius) item.homing = true;
+        // The Magnetic Hull card: a smaller reach, close to the rocket, always on
+        if (playing && cardMod.pull > 0 && item.kind !== "power" && !item.homing && s.z > -12 && s.z < 3 && Math.hypot(s.x - p.x, s.y - py) < cardMod.pull) item.homing = true;
         const prevZ = s.z;
         if (item.homing) {
           const k = Math.min(1, dt * 9);
@@ -471,6 +478,12 @@
         return true;
       },
       stats: () => ({ stardust: runDust, lives, meter, powerups: runPowerups, horns: runHorns, livesUsed, bankLives, bankUsed }),
+      // Boost cards: adds to this run's effects. hornSoon: a Golden Horn in about 3 seconds
+      mod(m) {
+        Object.keys(cardMod).forEach(k => { cardMod[k] += m[k] || 0; });
+        if (m.hornSoon) nextHorn = Math.min(nextHorn, api.runTime() + 3);
+      },
+      giveLife() { lives++; popup("EXTRA LIFE", "#6ee7a8"); sfx("life"); updateHud(); },   // may go over the Stardust cap
       // Streak lives available for the next run
       setBank(n) { bankStart = Math.max(0, Math.floor(n) || 0); bankLives = bankStart; bankUsed = 0; updateHud(); },
       // Test hooks

@@ -25,6 +25,7 @@ function ok(name, cond, detail) {
   await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ body: '', contentType: 'text/css' }));
   await p.goto('file://' + path.join(R, 'index.html'));
   await p.waitForTimeout(1000);
+  await p.evaluate(() => DashUI._game()._debug.cards(false));   // no boost picks here (see cards.e2e.js)
   await p.click('#playBtn'); await p.waitForTimeout(300);
   await p.keyboard.press('Space'); await p.waitForTimeout(200);
   const ev = (fn, arg) => p.evaluate(fn, arg);

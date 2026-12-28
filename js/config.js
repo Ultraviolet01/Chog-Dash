@@ -17,7 +17,7 @@
       rampSpeed: 90,
       lateGrowth: 0.15,
       // The run is split into zones that repeat in this order (loop after Milky Way).
-      // Zone lengths grow: 2, 4, 8, 14, 22, 32, 44 ... minutes, i.e. length(k) = first + growth * k(k+1)/2
+      // Zone lengths grow: 1:00, 1:15, 1:45, 2:30, 3:30, 4:45 ..., i.e. length(k) = first + growth * k(k+1)/2 minutes
       // for the k-th zone of the run (k = 0, 1, 2 ...). Times are converted to distance with the speed curve.
       // Pickups (js/pickups.js). The server uses the Dash values to bound possible distance.
       pickups: {
@@ -30,8 +30,8 @@
         stardustPerLife: 100, maxLives: 3, hornStardust: 50,
         reviveSeconds: 2,
       },
-      zoneFirstMinutes: 2,
-      zoneGrowthMinutes: 2,
+      zoneFirstMinutes: 1,
+      zoneGrowthMinutes: 0.25,
       zones: [
         { id: "outer", name: "Outer Space" },
         { id: "belt", name: "Asteroid Belt" },

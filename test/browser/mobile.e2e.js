@@ -39,6 +39,7 @@ const launchOpts = { executablePath: process.env.CHROME_PATH || '/opt/pw-browser
       assert.ok(screenY > gap[0] && screenY < gap[1], name + ': home rocket in the free space (' + Math.round(screenY) + ' between ' + gap.map(Math.round) + ')');
     }
 
+    await p.evaluate(() => DashUI._game()._debug.cards(false));   // no boost picks here (see cards.e2e.js)
     await p.tap('#playBtn'); await p.waitForTimeout(500);
     await p.touchscreen.tap(vw.width / 2, vw.height / 2);
     await p.waitForFunction(() => DashUI._game().state === 'playing', null, { timeout: 5000 });

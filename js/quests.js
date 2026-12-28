@@ -13,7 +13,8 @@
   // Run stats used: meters, zone (1 = Outer Space, 2 = Asteroid Belt, ...), stardust, powerups, horns,
   // nearMisses, cleanSeconds (seconds flown if no life was used, else 0), flySeconds (seconds flown), runs (always 1).
   // Targets are tuned to the speed curve: about 1,000 m at 30 s, 3,000 m at 65 s, 5,000 m at 95 s, and
-  // the Asteroid Belt at 2 minutes (6,754 m), Galactic Drift at 6 minutes (25,670 m).
+  // the Asteroid Belt at 1:00 (1,515 m), Galactic Drift at 2:15 (4,590 m), the Deep Cosmic Zone at 4:00 (9,792 m) and the
+  // Milky Way at 6:30 (17,680 to 29,357 m).
   //
   // Every quest has a list of goals, and moves on to another one each time it comes round, so a year brings hundreds of
   // different quests while each keeps its one badge. In a quest's text {n} is the goal and {s} its plural.
@@ -47,7 +48,7 @@
       { id: "d-dust-120", title: "Dust hoarder", desc: "Collect {n} Stardust today", metric: "stardust", scope: "day", goals: range(90, 150, 1) },
     ],
     hard: [
-      { id: "d-zone-belt", title: "Belt runner", desc: "Fly {n} m in one run, into the Asteroid Belt", metric: "meters", scope: "run", goals: range(6800, 7850, 25), glyph: "planet" },
+      { id: "d-zone-belt", title: "Drift runner", desc: "Fly {n} m in one run, into Galactic Drift", metric: "meters", scope: "run", goals: range(6800, 7850, 25), glyph: "planet" },
       { id: "d-fly-5000", title: "Deep space", desc: "Fly {n} m in one run", metric: "meters", scope: "run", goals: range(4650, 6300, 40) },
       { id: "d-dust-150", title: "Stardust storm", desc: "Collect {n} Stardust in one run", metric: "stardust", scope: "run", goals: range(115, 165, 1) },
       { id: "d-clean-120", title: "Untouchable", desc: "Fly {n} in one run without using a life", metric: "cleanSeconds", scope: "run", goals: range(90, 132, 1) },
@@ -60,7 +61,7 @@
   };
   const WEEKLY = [
     { id: "w-total-50000", title: "Marathon pilot", desc: "Fly {n} m in total this week", metric: "meters", scope: "week", goals: range(40000, 65000, 5000) },
-    { id: "w-zone-drift", title: "Drifter", desc: "Fly {n} m in one run, into Galactic Drift", metric: "meters", scope: "run", goals: range(26000, 28500, 500), glyph: "planet" },
+    { id: "w-zone-drift", title: "Star voyager", desc: "Fly {n} m in one run, into the Milky Way", metric: "meters", scope: "run", goals: range(26000, 28500, 500), glyph: "planet" },
     { id: "w-dust-1000", title: "Star hoarder", desc: "Collect {n} Stardust this week", metric: "stardust", scope: "week", goals: range(700, 1200, 100) },
     { id: "w-dailies-12", title: "Dedicated", desc: "Complete {n} daily quests this week", metric: "dailies", scope: "week", goals: range(10, 15, 1) },
     { id: "w-time-60", title: "Frequent pilot", desc: "Fly {n} in total this week", metric: "flySeconds", scope: "week", goals: range(2700, 4200, 300) },

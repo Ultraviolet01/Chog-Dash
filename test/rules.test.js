@@ -15,9 +15,9 @@ test("distance bound grows with time and allows every honest run", () => {
   }
 });
 
-test("zone lengths grow 2, 4, 8, 14, 22, 32 minutes and zones loop", () => {
-  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map(k => T.zoneMinutes(k)), [2, 4, 8, 14, 22, 32, 44]);
-  assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map(k => T.zoneStartSeconds(k) / 60), [0, 2, 6, 14, 28, 50]);
+test("zone lengths grow from 1 minute and zones loop", () => {
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map(k => T.zoneMinutes(k)), [1, 1.25, 1.75, 2.5, 3.5, 4.75, 6.25]);
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map(k => T.zoneStartSeconds(k) / 60), [0, 1, 2.25, 4, 6.5, 10]);
   const at = m => { const z = T.zoneAt(m); return z.zone.id + "@" + z.loop; };
   const start = k => T.zoneStartMeters(k);
   assert.strictEqual(at(0), "outer@1");
@@ -39,7 +39,7 @@ test("time-to-distance matches the game's speed curve", () => {
   while (t < 300) { units += T.speedAt(Math.floor(units / g.unitsPerMeter)) * 0.01; t += 0.01; }
   const sim = units / g.unitsPerMeter, formula = T.metersAtSeconds(300);
   assert.ok(Math.abs(sim - formula) / sim < 0.01, sim + " vs " + formula);
-  assert.ok(Math.abs(T.metersAtSeconds(120) - T.zoneStartMeters(1)) < 1e-6);
+  assert.ok(Math.abs(T.metersAtSeconds(60) - T.zoneStartMeters(1)) < 1e-6);
 });
 
 test("distance bound allows a run that grabs every Dash", () => {
@@ -68,7 +68,7 @@ test("speed keeps rising with distance, more slowly further on", () => {
   // The climb slows down: each extra 10 km adds less speed than the one before
   assert.ok(v(20000) - v(10000) > v(30000) - v(20000));
   // Zone 5 is much faster than the early ramp's top
-  assert.ok(v(T.zoneStartMeters(4)) > g.rampSpeed * 1.4);
+  assert.ok(v(T.zoneStartMeters(4)) > g.rampSpeed * 1.15);
 });
 
 test("weeks run Monday to Monday, 00:00 UTC", () => {

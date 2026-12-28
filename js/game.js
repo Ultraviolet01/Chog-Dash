@@ -61,7 +61,7 @@
     const hud = {
       root: $("hud"), dist: $("dist"), speed: $("speed"),
       near: $("nearMiss"),
-      newBest: $("newBest"), zoneLabel: $("zoneLabel"), zoneBanner: $("zoneBanner"), flash: $("flash"), zoneFlash: $("zoneFlash"),
+      xpFill: $("xpFill"), xpLevel: $("xpLevel"), shieldBox: $("shieldBox"), shieldCount: $("shieldCount"), newBest: $("newBest"), zoneLabel: $("zoneLabel"), zoneBanner: $("zoneBanner"), flash: $("flash"), zoneFlash: $("zoneFlash"),
       pauseBtn: $("hudPauseBtn"), pauseBox: $("pauseBox"), pauseDist: $("pauseDist"), countdown: $("countdown"),
     };
 
@@ -268,13 +268,15 @@
         if (!sparkMats[color]) sparkMats[color] = new THREE.MeshBasicMaterial({ color });
         burst(pos, [sparkMats[color]], 6, 3);
       },
-      nova: () => {
-        // Clear every small obstacle in view; huge asteroids stay
-        obstacles.forEach(o => { if (!o.huge && o.mesh.position.z > -230) smash(o); });
-        flashTimer = 0.5;
-        shake = Math.max(shake, 0.2);
-      },
+      nova: clearAhead,
+      runTime: () => runTime,
     });
+    // Clears every small obstacle in view; huge asteroids stay
+    function clearAhead() {
+      obstacles.forEach(o => { if (!o.huge && o.mesh.position.z > -230) smash(o); });
+      flashTimer = 0.5;
+      shake = Math.max(shake, 0.2);
+    }
 
     // Destroy an obstacle with a burst of pieces (Dash, Nova, revive)
     let lastSmashSound = 0;
@@ -291,6 +293,9 @@
     const keys = {};
     let steerMode = "keys";
     const pointerTarget = { x: 0, y: 0 };
+    // After a boost pick the mouse is wherever the card was. The rocket must not fly there: it stays put and the mouse
+    // steers it with an offset, which fades out as the mouse moves until rocket and mouse line up again.
+    const mouseOff = { x: 0, y: 0 }, lastMouse = { x: -1, y: -1 };
     let lastTouch = null, engineTimer = 0;
 
     window.addEventListener("keydown", e => {
@@ -298,6 +303,7 @@
       keys[e.code] = true;
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS"].includes(e.code)) steerMode = "keys";
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+      if (picking) return;
       if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) { if (paused && !counting) resume(); else pause(); return; }
       if ((e.code === "Space" || e.code === "Enter") && !e.repeat) onPress();
     });
@@ -324,9 +330,14 @@
     window.addEventListener("pointermove", e => {
       // The rocket follows the mouse: left/right and up/down
       if (e.pointerType === "mouse") {
+        const fade = lastMouse.x < 0 ? 1 : Math.exp(-Math.hypot(e.clientX - lastMouse.x, e.clientY - lastMouse.y) / 700);
+        lastMouse.x = e.clientX; lastMouse.y = e.clientY;
+        if (picking) return;   // moving to the cards doesn't steer
         steerMode = "pointer";
-        pointerTarget.x = (e.clientX / window.innerWidth * 2 - 1) * BOUND_X;
-        pointerTarget.y = -(e.clientY / window.innerHeight * 2 - 1) * BOUND_Y;
+        mouseOff.x *= fade; mouseOff.y *= fade;
+        const at = mouseWorld();
+        pointerTarget.x = clamp(at.x + mouseOff.x, -BOUND_X, BOUND_X);
+        pointerTarget.y = clamp(at.y + mouseOff.y, -BOUND_Y, BOUND_Y);
       } else if (lastTouch) {
         // Touch steers by dragging (in any direction), so the finger doesn't cover the rider. The same world distance
         // per pixel both ways (from what the camera shows at the rocket), so up/down feels like left/right.
@@ -337,6 +348,8 @@
         lastTouch = { x: e.clientX, y: e.clientY };
       }
     });
+    // Where the mouse points in the play area
+    const mouseWorld = () => ({ x: (lastMouse.x / window.innerWidth * 2 - 1) * BOUND_X, y: -(lastMouse.y / window.innerHeight * 2 - 1) * BOUND_Y });
     // World units per screen pixel at the rocket's depth (base field of view, so speed-ups don't change the feel)
     function touchUnitsPerPx() {
       const d = Math.max(4, camera.position.z - player.position.z);
@@ -359,6 +372,8 @@
     // New high score: the rocket is drawn on its own into the celebration screen (see celebrate)
     let celebrating = false;
     let setup = { bestToBeat: 0 };
+    // Boost cards (js/cards.js): picks so far, whether the pick screen is open, and this run's cards and their effects
+    let picks = 0, picking = false, shields = 0, cardsTaken = {}, cardMod = {};
 
     const meters = () => Math.floor(distance / G.unitsPerMeter);
     const baseSpeed = () => root.DashRules.speedAt(meters());
@@ -378,6 +393,7 @@
     }
 
     function toReady() {
+      resetCards();
       if (paused || counting) finishPause();
       stopCelebrate();
       clearField();
@@ -400,6 +416,7 @@
     }
 
     function toMenu() {
+      resetCards();
       if (paused || counting) finishPause();
       stopCelebrate();
       if (root.DashAudio) { root.DashAudio.setEngine(false, 0, false); root.DashAudio.setZone(0); }
@@ -422,7 +439,7 @@
     }
 
     function pause() {
-      if (state !== "playing") return;
+      if (state !== "playing" || picking) return;
       if (counting) { clearTimeout(countTimer); counting = false; hud.countdown.className = ""; }   // paused again mid-countdown
       else if (paused) return;
       else pausedAt = performance.now();
@@ -458,6 +475,47 @@
       clock.getDelta();                                           // no jump in the first frame back
       if (hooks.onPause) hooks.onPause(false);
     }
+    // ---------- Boost cards ----------
+    // XP earns the next pick: 1 per metre, 10 per near miss, 2 per Stardust
+    const xp = () => meters() + nearMisses * 10 + pickups.stats().stardust * 2;
+    function resetCards() {
+      root.DashCards.close();
+      picks = 0; picking = false; shields = 0; cardsTaken = {}; cardMod = { nearMargin: 0, steer: 1 };
+      mouseOff.x = mouseOff.y = 0;
+      updateCardHud();
+    }
+    function updateCardHud() {
+      const from = picks ? root.DashCards.nextAt(picks - 1) : 0, need = root.DashCards.nextAt(picks) - from;
+      const w = Math.round(clamp((xp() - from) / need, 0, 1) * 100) + "%";
+      if (hud.xpFill._w !== w) { hud.xpFill._w = w; hud.xpFill.style.width = w; }
+      setText(hud.xpLevel, "BOOST " + (picks + 1));
+      hud.shieldBox.classList.toggle("on", shields > 0);
+      setText(hud.shieldCount, "\u00d7" + shields);
+    }
+    // The world stops, like a pause, while the player picks 1 of 3 cards. Then it goes on at once, with everything ahead
+    // cleared so the pick never costs a life.
+    function openPick() {
+      picking = paused = true;
+      pausedAt = performance.now();
+      for (const k in keys) keys[k] = false;
+      if (root.DashAudio) root.DashAudio.setEngine(false, 0, false);
+      sfx("badge");
+      const after = [];
+      const ctx = { pickups, taken: cardsTaken, addShield(n) { shields += n; }, setMod(k, v) { cardMod[k] = v; }, getMod: k => cardMod[k], later(f) { after.push(f); } };
+      root.DashCards.offer(ctx, card => {
+        picks++;
+        if (card) card.apply(ctx);
+        picking = false;
+        if (lastMouse.x >= 0) { const at = mouseWorld(); mouseOff.x = player.position.x - at.x; mouseOff.y = player.position.y - at.y; }
+        pointerTarget.x = player.position.x; pointerTarget.y = player.position.y;
+        updateCardHud();
+        finishPause();
+        after.forEach(f => f());
+        clearAhead();
+        sfx("nova");
+      });
+    }
+
     // End run (from the pause screen): the run ends here, the same as a crash
     function endRun() {
       if (state !== "playing") return;
@@ -469,6 +527,7 @@
     $("pauseEnd").addEventListener("click", e => { e.stopPropagation(); endRun(); });
 
     function onPress() {
+      if (picking) return;
       if (paused) { if (!counting) resume(); return; }
       if (state === "ready") start();
       // Retry (Space, Enter, click or tap after a crash): the UI restarts straight away if it can
@@ -788,7 +847,7 @@
       }
 
       if (playing) {
-        const ss = steerScale();
+        const ss = steerScale() * cardMod.steer;
         const step = STEER_ACCEL * ss * dt, move = { x: 0, y: 0 };
         if (steerMode === "keys") {
           // Keyboard: move while a key is held, stay put when released
@@ -858,6 +917,14 @@
           const r = HIT_R + o.hitR;
           if (dx * dx + dy * dy + dz * dz < r * r) {
             if (pickups.dashing() || pickups.reviving()) { smash(o); shake = Math.max(shake, 0.12); continue; }
+            if (shields > 0) {   // from the Energy Shield card
+              shields--;
+              smash(o);
+              obstacles.forEach(q => { if (!q.huge && q.mesh.position.z > -20) smash(q); });
+              shake = Math.max(shake, 0.25);
+              sfx("lifeUsed");
+              continue;
+            }
             if (pickups.tryUseLife()) {
               // Extra life: clear what's around the rocket and keep going
               obstacles.forEach(q => { if (q.mesh.position.z > -45) smash(q); });
@@ -868,7 +935,7 @@
           }
           if (!o.passed && prevZ < pz && pos.z >= pz) {
             o.passed = true;
-            const near = r + NEAR_MISS_MARGIN;
+            const near = r + NEAR_MISS_MARGIN + cardMod.nearMargin;
             if (dx * dx + dy * dy < near * near) {
               nearMisses++;
               sfx("nearMiss");
@@ -883,6 +950,11 @@
           if (o.mesh.position.z > DESPAWN_Z) { scene.remove(o.mesh); return false; }
           return true;
         });
+      }
+
+      if (state === "playing") {   // still flying after the collisions above
+        updateCardHud();
+        if (setup.cards !== false && xp() >= root.DashCards.nextAt(picks)) openPick();
       }
 
       // Camera follows from behind and above; closer and lower on the home screen to show off the rider
@@ -966,7 +1038,8 @@
       pause, resume, endRun, celebrate, stopCelebrate,
       get paused() { return paused; },
       // Test hooks, used by the automated browser tests only
-      _debug: { camera, rider, gates: () => gates, obstacles: () => obstacles, player, pickups, runTime: () => runTime,
+      _debug: { camera, rider, gates: () => gates, obstacles: () => obstacles, player, pickups, runTime: () => runTime, shields: () => shields, openPick,
+        cards(on) { setup.cards = on; },
         speed: () => (state === "playing" ? baseSpeed() * pickups.speedFactor() : 0), newBestShown: () => newBestShown,
         setMeters(m) { distance = m * G.unitsPerMeter; }, spawnAt(x, y, z, huge) {
         const o = makeObstacle(); o.vx = o.vy = 0; o.huge = !!huge; o.mesh.position.set(x, y, z); scene.add(o.mesh); obstacles.push(o); return o;

@@ -16,6 +16,7 @@ const R = path.join(__dirname, '../../');
   await p.goto('file://' + path.join(R, 'index.html'));
   await p.waitForTimeout(1000);
   await p.evaluate(() => { window.__sounds = []; const a = DashAudio.play; DashAudio.play = n => { window.__sounds.push(n); a(n); }; });
+  await p.evaluate(() => DashUI._game()._debug.cards(false));   // no boost picks here (see cards.e2e.js)
   await p.click('#playBtn'); await p.waitForTimeout(300);
   await p.keyboard.press('Space'); await p.waitForTimeout(200);
   const d = fn => p.evaluate(fn);

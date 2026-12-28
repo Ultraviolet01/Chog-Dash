@@ -83,16 +83,16 @@ Nothing spawns in the first 10 seconds of a run. Pickups can appear anywhere, ri
 
 ## Zones
 
-The run passes through five zones that repeat in order. Each zone lasts longer than the one before: 2, 4, 8, 14, 22, 32, 44 ... minutes (each step adds 2 minutes more than the last). Speed keeps rising the whole time.
+The run passes through five zones that repeat in order. Each zone lasts longer than the one before: 1:00, 1:15, 1:45, 2:30, 3:30, then 4:45 on loop 2 (each step adds 15 seconds more than the last). Speed keeps rising the whole time.
 
 | Zone | Length (first loop) | Runs from | Scenery | Obstacles |
 |---|---|---|---|---|
-| 1. Outer Space | 2 min | 0:00 to 2:00 | Blue and violet nebula, black hole | Balanced mix of asteroids and debris |
-| 2. Asteroid Belt | 4 min | 2:00 to 6:00 | Rock fields streaming past on both sides, dusty light | Nearly all asteroids, more huge ones |
-| 3. Galactic Drift | 8 min | 6:00 to 14:00 | Cyan and teal nebula | Mostly debris, drifting hard sideways |
-| 4. Deep Cosmic Zone | 14 min | 14:00 to 28:00 | Dark violet, larger black hole | Shorter view distance, so obstacles appear later |
-| 5. Milky Way | 22 min | 28:00 to 50:00 | The whole Milky Way spiral glowing ahead, warm starlight | Everything drifts, more huge rocks |
-| Loop 2 starts | 32 min, 44 min ... | from 50:00 | | |
+| 1. Outer Space | 1:00 | 0:00 to 1:00 | Blue and violet nebula, black hole | Balanced mix of asteroids and debris |
+| 2. Asteroid Belt | 1:15 | 1:00 to 2:15 | Rock fields streaming past on both sides, dusty light | Nearly all asteroids, more huge ones |
+| 3. Galactic Drift | 1:45 | 2:15 to 4:00 | Cyan and teal nebula | Mostly debris, drifting hard sideways |
+| 4. Deep Cosmic Zone | 2:30 | 4:00 to 6:30 | Dark violet, larger black hole | Shorter view distance, so obstacles appear later |
+| 5. Milky Way | 3:30 | 6:30 to 10:00 | The whole Milky Way spiral glowing ahead, warm starlight | Everything drifts, more huge rocks |
+| Loop 2 starts | 4:45, 6:15 ... | from 10:00 | | |
 
 - Times assume the game runs at full speed; zone boundaries are fixed distances worked out from these times, so a slow machine reaches them a little later.
 - Each zone change is a moment: a warp gate in the next zone's colour appears about 125 m ahead, nothing spawns around it, and flying through it fires a warp burst, a flash in the zone's colour, a quick scenery switch and an ENTERING banner.
@@ -100,10 +100,17 @@ The run passes through five zones that repeat in order. Each zone lasts longer t
 - Every zone keeps a reachable safe path.
 - Zone order and timing are in `js/config.js`; obstacle mixes in `js/game.js` (`ZONE_RULES`); looks in `js/scenery.js` (`LOOKS`).
 
+## Boost cards
+
+- Metres flown (1 XP each), near misses (10) and Stardust (2) fill the BOOST bar. When it's full the game stops and you pick 1 of 3 cards. The first pick comes at 400 XP, and each one after needs 70% more than the last.
+- **Reroll** once per pick for 3 different cards, or skip. With nothing picked in 10 seconds the run goes on. Everything ahead is cleared when it does.
+- Cards last for that run only: shields, an extra life, longer or more frequent power-ups, double Stardust, faster steering and more. None makes the rocket faster, so distances stay comparable.
+- Cards, their odds and the XP needed are in `js/cards.js`.
+
 ## Gameplay rules
 
 - A hit uses a life if you have one (Stardust lives first, then streak lives); with no lives left, it ends the run. Touching the screen edges does not.
-- Speed rises with distance for the whole run: gently to x2.25 over the first two minutes (x1.6 after one minute), then it keeps climbing, more slowly the further you go (about x2.3 in Zone 2, x3.4 in Zone 5, x3.9 on loop 2).
+- Speed rises with distance for the whole run: gently to x2.25 over the first two minutes (x1.6 after one minute), then it keeps climbing, more slowly the further you go (about x2.4 in Zone 3, x2.7 in Zone 5, x2.9 on loop 2).
 - To keep it fair at high speed, obstacles appear further ahead (about 2.4 s of warning), steering gets faster, and obstacle groups never come closer together in time than at x2.25.
 - Obstacles get denser with distance (groups of 1, then 2, then 3), and closer together until about 6,300 m (about 3 minutes in).
 - Every obstacle group leaves a reachable safe path.

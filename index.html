@@ -16,6 +16,7 @@
 <link rel="preload" as="script" href="js/card.js">
 <link rel="preload" as="script" href="js/scenery.js">
 <link rel="preload" as="script" href="js/pickups.js">
+<link rel="preload" as="script" href="js/cards.js">
 <link rel="preload" as="script" href="js/game.js">
 <link rel="preload" as="script" href="js/ui.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,6 +40,14 @@
   <div id="zoneBanner"></div>
   <button id="hudMenuBtn" class="ghost">Menu</button>
   <button id="hudPauseBtn" class="ghost" title="Pause (P)" aria-label="Pause"><span></span><span></span></button>
+  <!-- Boost cards: pick 1 of 3 during a run (js/cards.js) -->
+  <div id="boostCards" role="dialog" aria-label="Pick a boost">
+    <h2>PICK A BOOST</h2>
+    <div id="bcTimer"><div class="bc-tbar"><i id="bcTFill"></i></div><span id="bcTNum">10</span></div>
+    <div id="bcHand"></div>
+    <div class="bc-rolls"><button id="bcReroll" class="ghost">Reroll</button><button id="bcSkip" class="ghost">Skip</button></div>
+    <p class="bc-hint">Click a card or press 1, 2, 3 &middot; R to reroll &middot; X to skip</p>
+  </div>
   <div id="pauseBox" role="dialog" aria-label="Paused">
     <div class="pz-card">
       <div class="pz-title">PAUSED</div>
@@ -57,6 +66,8 @@
     <div class="dust-track"><div id="dustBar"></div></div>
   </div>
   <div id="powerBar"></div>
+  <div id="xpBox" aria-label="Progress to the next boost card"><span id="xpLevel">BOOST 1</span><i><b id="xpFill"></b></i></div>
+  <div id="shieldBox" aria-label="Shields"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l15 6v11c0 10-7 17-15 21C16 39 9 32 9 22V11z"/></svg><span id="shieldCount"></span></div>
   <div id="pickupPop"></div>
   <div id="questToast"></div>
   <div id="newBest" aria-live="polite"></div>
@@ -185,9 +196,9 @@
           </div>
           <ul class="how-points">
             <li><b>Dodge</b> asteroids and space debris. One hit ends the run.</li>
-            <li><b>Speed keeps rising</b> the further you fly. There is no boost.</li>
+            <li><b>Speed keeps rising</b> the further you fly.</li>
             <li><b>Stardust:</b> every 100 gives an extra life (up to 3). A life saves you from one crash.</li>
-            <li><b>Near misses</b> flash on screen when you scrape past.</li>
+            <li><b>Boost cards:</b> fly, scrape past rocks and collect Stardust to fill the BOOST bar. Then pick 1 of 3 cards. Don't like them? <b>Reroll</b> once per pick.</li>
           </ul>
         </section>
         <section class="how-page">
@@ -346,7 +357,7 @@ function loadAll(list, done) {
   loadScript(list[0], function () { loadAll(list.slice(1), done); }, function () { showError("Could not load " + list[0]); });
 }
 function boot() {
-  loadAll(["js/config.js", "js/rules.js", "js/quests.js", "js/progress.js", "js/audio.js", "js/art.js", "js/card.js", "js/scenery.js", "js/pickups.js", "js/game.js", "js/ui.js"], function () {
+  loadAll(["js/config.js", "js/rules.js", "js/quests.js", "js/progress.js", "js/audio.js", "js/art.js", "js/card.js", "js/scenery.js", "js/pickups.js", "js/cards.js", "js/game.js", "js/ui.js"], function () {
     try { DashUI.start(); } catch (e) { showError("Game failed to start: " + e.message); }
   });
 }
