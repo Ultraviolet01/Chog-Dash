@@ -84,7 +84,6 @@ test("badges level up through Bronze, Silver, Gold and Platinum", () => {
   assert.strictEqual(Q.nextTier("streak", { best: 31 }), null);
   assert.deepStrictEqual(Q.TIERS.map(x => x.shape), ["circle", "shield", "hexagon", "star"]);
   Object.values(Q.SHAPE_PATHS).forEach(d => assert.match(d, /^M[\d. ]/));
-  assert.deepStrictEqual([2, 10, 20, 50, 80].map(Q.rarity), ["Ultra rare", "Very rare", "Rare", "Uncommon", "Common"]);
 });
 
 test("daily log keeps the last 14 days", () => {
@@ -122,4 +121,38 @@ test("every quest and the streak has a badge", () => {
   assert.strictEqual(Q.badgeFor("nope"), null);
   assert.strictEqual(Q.runStats({ meters: 500, durationMs: 90000, livesUsed: 1 }).cleanSeconds, 0);
   assert.strictEqual(Q.runStats({ meters: 500, durationMs: 90000, livesUsed: 0 }).cleanSeconds, 90);
+});
+
+// Plays 5-minute runs that finish any daily until the day counts for the streak
+function playDay(rec, t) {
+  const stats = Q.runStats({ meters: 10000, durationMs: 300000, stardust: 400, powerups: 9, horns: 4, nearMisses: 30, livesUsed: 0 });
+  for (let i = 0; i < 6; i++) {
+    const out = Q.progressRun(rec, stats, t + i * 310000);
+    rec = out.rec;
+    if (out.result.streakDay) return { rec, result: out.result };
+  }
+  throw new Error("the day never counted");
+}
+
+test("a new player's view: three dailies, a weekly, no streak or badges", () => {
+  const v = Q.questView({}, wed);
+  assert.deepStrictEqual(v.daily.map(q => q.difficulty), ["easy", "medium", "hard"]);
+  assert.ok(v.daily.every(q => q.progress === 0 && !q.done));
+  assert.deepStrictEqual([v.streak, v.bankLives, v.badges.length, v.weekly.kind], [0, 0, 0, "weekly"]);
+  assert.strictEqual(v.dailyResetAt, Date.UTC(2026, 9, 15));
+});
+
+test("a week of full days: badges, the streak and a banked life; a missed day restarts the streak", () => {
+  let rec = {}, out;
+  for (let d = 0; d < 7; d++) {
+    out = playDay(rec, wed + d * DAY);
+    rec = out.rec;
+    assert.deepStrictEqual([out.result.streakDay, out.result.livesEarned], [d + 1, d === 6 ? 1 : 0]);
+  }
+  const v = Q.questView(rec, wed + 6 * DAY + 3600e3);
+  assert.deepStrictEqual([v.streak, v.bestStreak, v.bankLives, v.todayCounted], [7, 7, 1, true]);
+  assert.strictEqual(v.badges.find(b => b.id === "streak").tier, 1, "7 days: Silver");
+  assert.ok(v.daily.every(q => q.done && q.progress === q.target));
+  const later = Q.questView(rec, wed + 9 * DAY);
+  assert.deepStrictEqual([later.streak, later.bestStreak, later.bankLives], [0, 7, 1], "broken, but the best streak and lives stay");
 });

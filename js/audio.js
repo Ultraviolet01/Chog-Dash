@@ -7,8 +7,7 @@
  * - A low engine hum rises with speed during a run.
  * - Each pickup has its own tone (Stardust chimes climb in pitch along a streak, like rings in other games).
  * - Dash: a boost whoosh with a rising zap, a roaring engine while it lasts, and a crunch per smash.
- * - Events: launch, crash, near miss, Laser Eyes (zap, then a blast for what it destroys), warp gate, extra life,
- *   life used, UI clicks.
+ * - Events: launch, crash, near miss, warp gate, extra life, life used, UI clicks.
  * - New high score screen: a shimmer and fanfare as it opens, the rocket roaring off into the distance, and a sparkle
  *   as it vanishes. The music dips underneath while it plays.
  * - Browsers only allow sound after the player interacts, so the context starts on the first input.
@@ -230,21 +229,6 @@
       tone({ type: "square", freq: 140, to: 60, peak: 0.2, decay: 0.15, filter: 800, verb: 0 });
     },
     nearMiss() { hiss({ peak: 0.9, attack: 0.02, decay: 0.3, type: "bandpass", freq: 900, to: 2600, q: 1.2, verb: 0.2 }); },
-    laser() {   // Laser Eyes: a sharp zap with a punch, then a short humming beam
-      tone({ type: "square", freq: 2600, to: 320, peak: 0.32, attack: 0.002, decay: 0.16, filter: 5200, verb: 0.25 });
-      tone({ type: "sawtooth", freq: 1300, to: 160, peak: 0.3, attack: 0.002, decay: 0.22, filter: 3200, verb: 0.3, detune: 8 });
-      tone({ type: "sine", freq: 180, to: 55, peak: 0.6, attack: 0.002, decay: 0.18, verb: 0 });   // punch
-      hiss({ peak: 0.3, attack: 0.001, decay: 0.08, type: "highpass", freq: 3000, verb: 0.1 });   // crack
-      // The beam: a buzzing two-tone hum while it's on screen
-      tone({ type: "sawtooth", freq: 520, peak: 0.1, attack: 0.02, decay: 0.32, filter: 1800, verb: 0.35 });
-      tone({ type: "sawtooth", freq: 523, peak: 0.1, attack: 0.02, decay: 0.32, filter: 1800, verb: 0.35, detune: 15 });
-    },
-    laserHit() {   // the beam destroys something: a blast, a sizzle and falling debris
-      tone({ type: "sine", freq: 140, to: 35, peak: 0.7, attack: 0.002, decay: 0.45, verb: 0.25 });
-      hiss({ peak: 0.6, attack: 0.002, decay: 0.5, type: "lowpass", freq: 3500, to: 250, verb: 0.45 });
-      hiss({ t: 0.02, peak: 0.25, attack: 0.005, decay: 0.3, type: "bandpass", freq: 5000, to: 1500, q: 2, verb: 0.2 });   // sizzle
-      [0.08, 0.15, 0.24, 0.31].forEach((t, i) => tone({ type: "triangle", freq: 900 - i * 140, to: 500 - i * 80, t, peak: 0.08, attack: 0.002, decay: 0.09, verb: 0.3 }));
-    },
     highScore() {   // new high score screen opens: the light swells open, then a fanfare as the score lands
       duckMusic(5.2);
       hiss({ peak: 0.22, attack: 0.45, decay: 0.5, type: "bandpass", freq: 400, to: 7000, q: 0.7, verb: 0.6 });
@@ -488,7 +472,7 @@
     return [buf.getChannelData(0), buf.getChannelData(1)];
   }
 
-  root.ChogAudio = { play, unlock, setMuted, isMuted: () => !musicOn && !sfxOn, setMusic, setSfx, musicOn: () => musicOn, sfxOn: () => sfxOn, setZone, setEngine, _ctx: () => ctx, _record, _recordAmbient, _names: () => Object.keys(SFX),
+  root.DashAudio = { play, unlock, setMuted, isMuted: () => !musicOn && !sfxOn, setMusic, setSfx, musicOn: () => musicOn, sfxOn: () => sfxOn, setZone, setEngine, _ctx: () => ctx, _record, _recordAmbient, _names: () => Object.keys(SFX),
     // For tests: where the music is, and a jump within the track
     _track: () => ({ state: trackState, cur: trackCur, time: trackEls ? trackEls[trackCur].el.currentTime : 0, paused: trackEls ? trackEls[trackCur].el.paused : true, synth: !!pad }),
     _trackSeek: secs => { if (trackEls) trackEls[trackCur].el.currentTime = secs; } };

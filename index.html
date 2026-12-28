@@ -8,17 +8,11 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
 <link rel="preload" as="script" href="js/config.js">
-<link rel="preload" as="script" href="js/traits.js">
+<link rel="preload" as="script" href="js/rules.js">
 <link rel="preload" as="script" href="js/quests.js">
-<link rel="preload" as="script" href="js/career.js">
-<link rel="preload" as="script" href="js/demo-chogs.js">
-<link rel="preload" as="script" href="js/demo.js">
-<link rel="preload" as="script" href="js/chain.js">
-<link rel="preload" as="script" href="js/tickets.js">
-<link rel="preload" as="script" href="js/metadata.js">
+<link rel="preload" as="script" href="js/progress.js">
 <link rel="preload" as="script" href="js/audio.js">
 <link rel="preload" as="script" href="js/art.js">
-<link rel="preload" as="script" href="js/looks.js">
 <link rel="preload" as="script" href="js/card.js">
 <link rel="preload" as="script" href="js/scenery.js">
 <link rel="preload" as="script" href="js/pickups.js">
@@ -40,12 +34,9 @@
 <!-- In-game HUD -->
 <div id="hud">
   <div id="dist">0 m</div>
-  <div id="score"></div>
   <div id="speed">x1.0</div>
   <div id="zoneLabel"></div>
   <div id="zoneBanner"></div>
-  <div id="modeBadge"></div>
-  <img id="riderCard" alt="Your Chog">
   <button id="hudMenuBtn" class="ghost">Menu</button>
   <button id="hudPauseBtn" class="ghost" title="Pause (P)" aria-label="Pause"><span></span><span></span></button>
   <div id="pauseBox" role="dialog" aria-label="Paused">
@@ -61,7 +52,6 @@
   <button id="hudMuteBtn" class="ghost mute-btn" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
   <button id="hudFsBtn" class="ghost fs-btn" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-open" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-close" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   <div id="nearMiss">NEAR MISS</div>
-  <div id="laserBox" role="button" aria-label="Fire Laser Eyes"><span class="lz-key">E</span><span class="lz-eye" aria-hidden="true"></span><span class="lz-name">LASER</span><span id="laserCount">10/10</span></div>
   <div id="dustBox">
     <div class="dust-row"><span class="dust-gem"></span><span id="dustCount">0/100</span><span class="lives">LIVES <b id="livesCount">0</b></span></div>
     <div class="dust-track"><div id="dustBar"></div></div>
@@ -74,7 +64,6 @@
   <div id="msg"></div>
 </div>
 <div id="flash"></div>
-<div id="laserFlash"></div>
 <div id="badgeReveal" aria-live="polite"></div>
 <!-- New high score: a full-screen moment before the game over card (a panel, so the game's keys and taps wait) -->
 <div id="hsScreen" class="panel" role="dialog" aria-label="New high score">
@@ -92,27 +81,24 @@
  </div>
 </div>
 <div id="zoneFlash"></div>
-<!-- Game over actions: one big PLAY AGAIN, with Share, Ranks and Home beside it -->
-<!-- Game over: shown a moment after a crash -->
 <div id="soundPanel" class="sound-panel" role="dialog" aria-label="Sound settings">
   <div class="sp-title">SOUND</div>
   <div class="sp-row"><span>Music</span><button id="musicTgl" class="sw" role="switch" aria-checked="true" aria-label="Music"><i></i></button></div>
   <div class="sp-row"><span>Sound effects</span><button id="sfxTgl" class="sw" role="switch" aria-checked="true" aria-label="Sound effects"><i></i></button></div>
   <div class="sp-hint"><b>M</b> turns all sound on or off</div>
 </div>
+<!-- Game over: shown a moment after a crash. One big PLAY AGAIN, with Share, Ranks and Home under it -->
 <div id="gameOver" aria-live="polite">
   <div class="go-card">
     <div class="go-stars" aria-hidden="true"></div>
     <div class="go-body">
     <div class="go-left">
     <div class="go-title">GAME OVER</div>
-    <div class="go-mode" id="goMode"></div>
     <div class="go-hero">
       <img id="goFace" class="go-face" alt="">
       <div class="go-main">
-        <div class="go-label" id="goLabel">TOTAL DISTANCE</div>
+        <div class="go-label">DISTANCE</div>
         <div class="go-total"><span id="goTotal">0</span><small> m</small></div>
-        <div class="go-formula" id="goFormula"></div>
       </div>
     </div>
     <div id="goBest" class="go-best"></div>
@@ -120,7 +106,6 @@
     <div class="go-right">
     <div id="goStats" class="go-stats"></div>
     <div id="goRank" class="go-rank empty"></div>
-    <div id="goCareer" class="go-career empty"></div>
     <div id="goNotes" class="go-notes"></div>
     <div id="goQuests" class="go-quests"></div>
     <div id="endBar">
@@ -141,10 +126,10 @@
 <div id="menuPanel" class="home show">
   <div class="home-top">
     <div class="top-left">
-      <button id="bestChip" class="chip chip-btn best-chip" title="See this Chog's career"><span class="chip-lv" id="bestLv"></span><span class="chip-label" id="bestLabel">BEST</span><span id="bestValue">0 m</span></button>
+      <div id="bestChip" class="chip best-chip"><span class="chip-label">BEST</span><span id="bestValue">0 m</span></div>
     </div>
     <div class="top-right">
-      <button id="walletChip" class="chip chip-btn"><span class="dot" id="walletDot"></span><span id="walletChipText">Connect wallet</span></button>
+      <button id="pilotChip" class="chip chip-btn" title="Your name on the leaderboard"><span class="dot" id="pilotDot"></span><span id="pilotChipText">Pilot name</span></button>
       <button id="muteBtn" class="chip chip-btn mute-btn" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
       <button id="fsBtn" class="chip chip-btn fs-btn" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-open" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-close" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span class="fs-label">Full screen</span></button>
     </div>
@@ -155,14 +140,6 @@
       <span class="logo-2">DASH</span>
     </div>
     <div class="tagline">RIDE &middot; DODGE &middot; SURVIVE</div>
-    <div class="mode-switch">
-      <span id="modePill" class="mode-pill" aria-hidden="true"></span>
-      <button id="modePractice" class="mode on">PRACTICE</button>
-      <button id="modeNft" class="mode">CHOG NFT</button>
-      <button id="modeDemo" class="mode" title="Try Chog NFT mode with 5 demo Chogs, no wallet">DEMO</button>
-    </div>
-    <div class="mode-hint-slot"><div id="modeHint" class="mode-hint"></div></div>
-    <button id="careerPill" class="career-pill" style="display:none"></button>
     <button id="playBtn" class="play"><span class="play-label">PLAY</span></button>
     <div class="key-hint" id="keyHint">Press SPACE to play</div>
   </div>
@@ -171,11 +148,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4z"/><path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M9 16h6v4H9z"/></svg>
       <span>Ranks</span>
     </button>
-    <button id="ticketBtn" class="icon-btn hidden" title="Tickets and the weekly prize pool (Chog NFT mode)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>
-      <span>Tickets</span><b id="ticketBtnCount" class="tb-count"></b>
-    </button>
-    <button id="questBtn" class="icon-btn" title="Quests (Chog holders)">
+    <button id="questBtn" class="icon-btn" title="Quests">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>
       <span>Quests</span><i class="new-dot" aria-hidden="true"></i>
     </button>
@@ -186,7 +159,7 @@
   </div>
 </div>
 
-<!-- How to play: five short swipeable pages with visuals, like a game tutorial -->
+<!-- How to play: six short swipeable pages with visuals, like a game tutorial -->
 <div id="howPanel" class="panel how">
   <div class="how-wrap">
     <div class="how-head">
@@ -228,29 +201,25 @@
           <p class="how-note">Fly through the warp gate into each new zone. After the Milky Way the loop starts again, and every zone lasts longer than the last.</p>
         </section>
         <section class="how-page">
-          <div class="how-kicker">5 · CHOG NFT OR PRACTICE</div>
-          <div id="howModes" class="how-modes"></div>
-        </section>
-        <section class="how-page">
-          <div class="how-kicker">6 · QUESTS &amp; STREAK &middot; CHOG HOLDERS</div>
+          <div class="how-kicker">5 · QUESTS &amp; STREAK</div>
           <div id="howStreak" class="how-visual how-streak"></div>
           <ul class="how-points">
-            <li><b>Quests:</b> 3 dailies (easy, medium, hard) and 1 weekly, in Chog NFT runs. Each one earns a badge.</li>
-            <li><b>A streak day</b> needs both: all 3 dailies done <b>and</b> 5 minutes flown in Chog runs that day. Days change at 00:00 UTC.</li>
+            <li><b>Quests:</b> 3 dailies (easy, medium, hard) and 1 weekly. Each one earns a badge, kept in this browser.</li>
+            <li><b>A streak day</b> needs both: all 3 dailies done <b>and</b> 5 minutes flown that day. Days change at 00:00 UTC.</li>
             <li><b>Keep it going</b> every day. Miss a full day and it starts again from day 1. Your best streak is kept.</li>
             <li><b>Streak lives:</b> every 7 days in a row banks lives: 7 days <b>+1</b>, 14 days <b>+3</b>, 21 days <b>+5</b>, and so on. They are earned again after a restart.</li>
-            <li>Streak lives are used <b>after your Stardust lives</b>, in Chog NFT runs only. Unused ones stay banked.</li>
+            <li>Streak lives are used <b>after your Stardust lives</b>. Unused ones stay banked.</li>
           </ul>
         </section>
         <section class="how-page">
-          <div class="how-kicker">7 · TICKETS &amp; WEEKLY PRIZE POOL &middot; CHOG NFT</div>
-          <div id="howTicketViz" class="how-visual how-tk"></div>
-          <ul id="howTicketText" class="how-points"></ul>
-        </section>
-        <section class="how-page">
-          <div class="how-kicker">8 · CHOG CAREERS &amp; TRAIT OF THE WEEK</div>
-          <div id="howCareerViz" class="how-visual how-cr"></div>
-          <ul id="howCareerText" class="how-points"></ul>
+          <div class="how-kicker">6 · RANKS</div>
+          <div id="howRanks" class="how-visual"></div>
+          <ul class="how-points">
+            <li><b>Pick a pilot name</b> and every run you fly counts for the weekly leaderboard. No account, no email.</li>
+            <li><b>Your best run of the week</b> is the one that ranks. The board resets every Monday 00:00 UTC.</li>
+            <li>No name? You can still fly, and your best distance is saved in this browser.</li>
+            <li>Your pilot name belongs to this browser. Clearing its data loses the name.</li>
+          </ul>
         </section>
       </div>
     </div>
@@ -262,140 +231,36 @@
   </div>
 </div>
 
-<!-- NFT selection -->
-<div id="nftPanel" class="panel">
+<!-- Pilot name: the player's name on the leaderboard -->
+<div id="pilotPanel" class="panel">
   <div class="wrap">
-    <div class="row"><button id="nftBack" class="ghost">Back</button></div>
-    <h2>Chog NFT mode</h2>
+    <div class="row"><button id="pilotBack" class="ghost">Back</button></div>
+    <h2>Pilot name</h2>
     <div class="card">
-      <div class="wl-head">Connect a wallet</div>
-      <div id="walletButtons" class="wl-list"></div>
-      <div id="walletStatus" class="status"></div>
+      <p class="pilot-note">Shown on the weekly leaderboard. 3 to 16 letters, numbers or underscores, starting with a letter.</p>
       <div class="row">
-        <button id="switchNet" style="display:none">Switch to Monad</button>
-        <button id="signInBtn" style="display:none">Sign in</button>
-      </div>
-    </div>
-    <div id="pilotCard" class="card" style="display:none; margin-top:16px">
-      <h2>Pilot name</h2>
-      <div class="status">Shown on the leaderboard instead of your wallet address.</div>
-      <div class="row">
-        <input id="pilotInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Pilot name">
+        <input id="pilotInput" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pilot name" aria-label="Pilot name">
         <button id="pilotSave">Save</button>
       </div>
-      <div id="pilotStatus" class="status"></div>
+      <div id="pilotStatus" class="status" role="status"></div>
     </div>
-    <div id="holdingsCard" class="card" style="display:none; margin-top:16px">
-      <h2>Your Chogs</h2>
-      <div id="holdingsStatus" class="status"></div>
-      <div id="holdings" class="grid"></div>
-      <div class="row"><button id="holdingsRetry" style="display:none">Check again</button></div>
-    </div>
-    <div id="chosenCard" class="card" style="display:none; margin-top:16px">
-      <div class="chosen">
-        <img id="chosenImg" alt="">
-        <div>
-          <h2 id="chosenName"></h2>
-          <div id="chosenInfo" class="status"></div>
-          <div id="chosenCareer" class="chosen-career"></div>
-          <div class="row"><button id="rideBtn" disabled>Ride this Chog</button><button id="chosenCareerBtn" class="ghost" style="display:none">Career</button></div>
-          <div id="rideStatus" class="status"></div>
-        </div>
-      </div>
-      <div class="tablewrap" style="margin-top:12px">
-        <table><thead><tr><th>Trait (original)</th><th>Value (original)</th></tr></thead><tbody id="traitRows"></tbody></table>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- A Chog's career: level, XP, stats, titles, weekly honors and recent runs. It belongs to the token, so it stays with
-     the Chog when it changes hands. Public: anyone can open any Chog's career (also as a link: ?chog=<token id>). -->
-<div id="careerPanel" class="panel lb career">
-  <div class="lb-wrap">
-    <div class="lb-head">
-      <button id="careerBack" class="ghost">Back</button>
-      <div class="lb-title"><h2>CAREER</h2><div class="lb-sub" id="careerSub">CHOG GENESIS</div></div>
-      <button id="careerShare" class="ghost" title="Copy a link to this Chog's career">Copy link</button>
-    </div>
-    <form id="careerFind" class="cr-find"><input id="careerFindId" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Any Chog's token ID (not the # in its name), e.g. 1798"><button class="ghost">Look up</button></form>
-    <div id="careerStatus" class="lb-status"></div>
-    <div id="careerBody" class="cr-body"></div>
-  </div>
-</div>
-
-<!-- Before a Chog NFT run with no tickets left: buy, or fly unranked -->
-<div id="noTicket" class="nt" role="dialog" aria-modal="true" aria-labelledby="ntTitle">
-  <div class="nt-card">
-    <button id="ntClose" class="nt-x ghost" aria-label="Close">&times;</button>
-    <h3 id="ntTitle">NO TICKETS</h3>
-    <ul class="nt-list">
-      <li>Without a ticket this run won't be on the weekly leaderboard.</li>
-      <li>This week's pool: <b id="ntPool">-</b>, shared by the top 10.</li>
-      <li>1 ticket = 1 ranked run, <b id="ntPrice">$0.50</b> in $CHOG.</li>
-    </ul>
-    <button id="ntBuy" class="tk-go">Buy tickets</button>
-    <button id="ntPlay" class="ghost nt-play">Play unranked</button>
   </div>
 </div>
 
 <!-- Leaderboard -->
-<div id="ticketPanel" class="panel lb tk">
-  <div class="lb-wrap">
-    <div class="lb-head">
-      <button id="tkBack" class="ghost">Back</button>
-      <div class="lb-title"><h2>TICKETS</h2><div class="lb-sub">CHOG NFT MODE &middot; WEEKLY PRIZE POOL</div></div>
-      <span></span>
-    </div>
-    <div class="tk-pool">
-      <div><span>THIS WEEK'S POOL</span><b id="tkPool">-</b><small id="tkPoolUsd"></small></div>
-      <div><span>RESETS IN</span><b id="tkReset">-</b><small>Monday 00:00 UTC</small></div>
-      <div><span>YOUR TICKETS</span><b id="tkHave">0</b><small>1 ticket = 1 ranked run</small></div>
-    </div>
-    <div class="tk-buy">
-      <div class="tk-row">
-        <span class="tk-label">How many?</span>
-        <div class="tk-step"><button id="tkMinus" class="ghost" aria-label="One less">&minus;</button><b id="tkCount">1</b><button id="tkPlus" class="ghost" aria-label="One more">+</button></div>
-        <div class="tk-quick"><button class="ghost" data-n="1">1</button><button class="ghost" data-n="3">3</button><button class="ghost" data-n="5">5</button><button class="ghost" data-n="10">10</button></div>
-      </div>
-      <div class="tk-price" id="tkPrice">-</div>
-      <div class="tk-total"><span>TOTAL</span><b id="tkTotal">-</b></div>
-      <div class="tk-bal" id="tkBal"></div>
-      <button id="tkBuyBtn" class="tk-go">Buy tickets</button>
-      <a id="tkGetChog" class="tk-get" target="_blank" rel="noopener">Get $CHOG on nad.fun</a>
-      <ol class="tk-steps" id="tkSteps">
-        <li data-s="quote">Price check</li><li data-s="approve">Approve $CHOG in your wallet</li><li data-s="pay">Pay into the pool</li><li data-s="claim">Tickets added</li>
-      </ol>
-      <div id="tkStatus" class="status"></div>
-    </div>
-    <ul class="tk-rules">
-      <li>Every ticket's $CHOG goes into this week's prize pool, held by a public contract on Monad. No fee.</li>
-      <li>A ticket is used when your rocket takes off. Your best ticketed run of the week counts.</li>
-      <li>The leaderboard resets every Monday 00:00 UTC. The top 10 share the pool: 25%, 18%, 13%, 10%, 8%, 7%, 6%, 5%, 4%, 4%.</li>
-      <li>Results are checked for 24 hours, then paid to the winners' wallets. Unclaimed shares roll over to next week.</li>
-      <li>No ticket? You can still fly; the run just isn't ranked.</li>
-    </ul>
-    <p class="lb-rule" id="tkContract"></p>
-  </div>
-</div>
-
 <div id="lbPanel" class="panel lb">
   <div class="lb-wrap">
     <div class="lb-head">
       <button id="lbBack" class="ghost">Back</button>
       <div class="lb-title">
         <h2>RANKS</h2>
-        <div class="lb-sub" id="lbSub">ALL TIME &middot; CHOG NFT RUNS</div>
+        <div class="lb-sub">WEEKLY &middot; BEST RUN COUNTS</div>
       </div>
       <button id="lbRefresh" class="ghost" title="Refresh">Refresh</button>
     </div>
-    <div class="lb-tabs mode-switch" role="tablist">
-      <button id="lbTabNft" class="mode on" role="tab">CHOG NFT</button>
-      <button id="lbTabDemo" class="mode" role="tab">DEMO</button>
-    </div>
     <div id="lbWeek" class="lb-week">
       <button id="lbPrev" class="ghost">&lsaquo; Earlier</button>
-      <div class="lbw-mid"><b id="lbWeekLabel">THIS WEEK</b><span id="lbWeekInfo"></span><span id="lbTrait" class="lb-trait"></span></div>
+      <div class="lbw-mid"><b id="lbWeekLabel">THIS WEEK</b><span id="lbWeekInfo"></span></div>
       <button id="lbNext" class="ghost">Later &rsaquo;</button>
     </div>
     <!-- Only this part scrolls: the header above and the YOU bar below stay put -->
@@ -403,47 +268,23 @@
       <div id="lbPodium" class="podium"></div>
       <div id="lbList" class="lb-list"></div>
       <div id="lbStatus" class="lb-status"></div>
-      <p class="lb-rule" id="lbRule"></p>
     </div>
   </div>
   <div id="lbMe" class="lb-me"></div>
 </div>
 
-<!-- Demo: pick one of 5 demo Chogs -->
-<div id="demoPanel" class="panel lb demo">
-  <div class="lb-wrap">
-    <div class="lb-head">
-      <button id="demoBack" class="ghost">Back</button>
-      <div class="lb-title">
-        <h2>DEMO</h2>
-        <div class="lb-sub">TRY CHOG NFT MODE &middot; NO CHOG NEEDED</div>
-      </div>
-      <span class="demo-tag">DEMO</span>
-    </div>
-    <p class="demo-intro">Pick a Chog to fly: one from each tier, <b>Common to Legendary</b>, each with its own rocket and aura trail, two with <b>Laser Eyes</b>.
-      Try everything Chog NFT mode does: traits, tier scoring, quests, badges, the streak and streak lives (kept on this device).
-      Demo runs never go on the Chog NFT leaderboard; signed in with any wallet, they go on the separate DEMO leaderboard.</p>
-    <div id="demoWeek" class="demo-week"></div>
-    <div id="demoAccount" class="demo-account"></div>
-    <div id="demoList" class="demo-list"></div>
-    <div id="demoStatus" class="lb-status"></div>
-    <p class="lb-rule">These are real Chog Genesis NFTs, used here for the demo only. <button id="demoReset" class="link-btn">Reset demo progress</button></p>
-  </div>
-</div>
-
-<!-- Quests (Chog NFT holders only) -->
+<!-- Quests -->
 <div id="questPanel" class="panel lb quests">
   <div class="lb-wrap">
     <div class="lb-head">
       <button id="questBack" class="ghost">Back</button>
       <div class="lb-title">
         <h2>QUESTS</h2>
-        <div class="lb-sub">CHOG HOLDERS &middot; EARN BADGES</div>
+        <div class="lb-sub">EARN BADGES</div>
       </div>
       <button id="questRefresh" class="ghost" title="Refresh">Refresh</button>
     </div>
     <div id="questBody"></div>
-    <div id="questStatus" class="lb-status"></div>
   </div>
 </div>
 
@@ -485,8 +326,8 @@ function loadAll(list, done) {
   loadScript(list[0], function () { loadAll(list.slice(1), done); }, function () { showError("Could not load " + list[0]); });
 }
 function boot() {
-  loadAll(["js/config.js", "js/traits.js", "js/quests.js", "js/career.js", "js/demo-chogs.js", "js/demo.js", "js/chain.js", "js/tickets.js", "js/metadata.js", "js/audio.js", "js/art.js", "js/looks.js", "js/card.js", "js/scenery.js", "js/pickups.js", "js/game.js", "js/ui.js"], function () {
-    try { ChogUI.start(); } catch (e) { showError("Game failed to start: " + e.message); }
+  loadAll(["js/config.js", "js/rules.js", "js/quests.js", "js/progress.js", "js/audio.js", "js/art.js", "js/card.js", "js/scenery.js", "js/pickups.js", "js/game.js", "js/ui.js"], function () {
+    try { DashUI.start(); } catch (e) { showError("Game failed to start: " + e.message); }
   });
 }
 // Load three.js from cdnjs, fall back to jsDelivr, otherwise tell the user why nothing shows.

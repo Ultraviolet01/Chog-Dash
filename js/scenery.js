@@ -473,5 +473,5 @@
     return { update, followView, setZone, warp() { warp = 1; }, makeGate, accent: id => ACCENTS[id] || 0xffffff };
   }
 
-  root.ChogScenery = { create };
+  root.DashScenery = { create };
 })(window);
