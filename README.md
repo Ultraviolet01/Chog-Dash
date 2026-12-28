@@ -12,7 +12,7 @@ Play it at https://chog-dash.vercel.app (desktop and phone browsers, nothing to 
 
 ## No login: the browser remembers you
 
-- Open the game and play. The first run gives the browser a pilot with a made-up name (Pilot_12345), and every run counts for the weekly leaderboard. Tap the name on the home screen to change it.
+- Open the game and play. Every browser gets its own made-up name (Pilot_12345), and every run counts for the weekly leaderboard. Tap the name on the home screen to change it.
 - Your best run of the week ranks. The board resets every Monday 00:00 UTC.
 - **Backup code:** the same screen shows a code to copy or download. Enter it in another browser or computer, or after clearing your browser data, to get your name, rank, best distance, quests, badges and streak back. Anyone with the code can play as you; New code replaces it.
 - Without a server the game plays the same, with progress saved in the browser only.
@@ -21,6 +21,7 @@ Play it at https://chog-dash.vercel.app (desktop and phone browsers, nothing to 
 ## Quests, badges and streak
 
 - Each day: 3 daily quests (easy, medium, hard), the same for everyone. Each week: 1 weekly quest. Dailies reset at 00:00 UTC, the weekly on Monday.
+- Goals change every time a quest comes round, so a year brings hundreds of different dailies and a different weekly every week. It needs no upkeep and carries on after that.
 - Each quest earns a badge that levels up: Bronze, Silver, Gold, Platinum (1, 5, 15 and 40 completions). One earned badge can be pinned to your run card.
 - A day counts for the streak when all 3 dailies are done and you flew at least 5 minutes.
 - Every 7 days in a row bank streak lives (+1, +3, +5 ...), used once a run's Stardust lives are gone.

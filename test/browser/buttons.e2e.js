@@ -82,7 +82,7 @@ function ok(name, cond, detail) {
   ok('lbBack returns home', await panelShown('menuPanel'));
 
   await p.click('#questBtn'); await p.waitForTimeout(300);
-  ok('questBtn opens the quests: 3 dailies, 1 weekly, 37 badges', await panelShown('questPanel') && (await p.$$('#questBody .qcard')).length === 4 && (await p.$$('#questBody .qb')).length === 37);
+  ok('questBtn opens the quests: 3 dailies, 1 weekly, 40 badges', await panelShown('questPanel') && (await p.$$('#questBody .qcard')).length === 4 && (await p.$$('#questBody .qb')).length === 40);
   await p.click('#questBody .qb >> nth=0'); await p.waitForTimeout(100);
   ok('tapping a badge explains it', /NOT EARNED/.test(await text('#qbInfo')));
   await p.click('#questBack'); await p.waitForTimeout(200);

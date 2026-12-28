@@ -9,7 +9,7 @@
 
 ## Pilots (no login)
 
-- `POST /api/pilot {}` (the first run) makes a pilot with a made-up name and returns `{ token, name, code }`, kept in the browser. The signed token says which pilot the browser is.
+- `POST /api/pilot { name }` without a token (the first run) makes a pilot with the numbered name the browser made up, or one from the server if it's taken or left out, and returns `{ token, name, code }`, kept in the browser. The signed token says which pilot the browser is.
 - `POST /api/pilot { name }` with the token renames the pilot. The old name is freed, and past entries show the new one. 3 to 16 letters, numbers or underscores, starting with a letter, unique regardless of letter case.
 
 ## Backup codes

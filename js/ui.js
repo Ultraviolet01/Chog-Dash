@@ -5,7 +5,7 @@
   const cfg = root.DashConfig, T = root.DashRules, Art = root.DashArt, Progress = root.DashProgress;
   const $ = id => document.getElementById(id);
   const BEST = "chogDashPracticeBest";   // (the key's old name, so bests already set on a device are kept)
-  const PILOT = "chogDashPilot";
+  const PILOT = "chogDashPilot", GUEST = "chogDashGuest";
   // Touch screen: a coarse pointer, or touch support without a mouse/trackpad as the main pointer (some phones and
   // in-app browsers don't report a coarse pointer).
   const isTouch = !!window.matchMedia && (matchMedia("(pointer: coarse)").matches ||
@@ -295,7 +295,7 @@
   // ---------- Home screen ----------
   function refreshHome() {
     $("bestValue").textContent = readNum(BEST).toLocaleString() + " m";
-    $("pilotChipText").textContent = S.pilot ? S.pilot.name : "Pilot";
+    $("pilotChipText").textContent = pilotName();
     $("pilotDot").classList.toggle("on", !!S.pilot && !!S.pilot.codeSaved);
     $("pilotDot").classList.toggle("todo", !!S.pilot && !S.pilot.codeSaved);   // backup code not saved yet
     placeHero();
@@ -545,7 +545,7 @@
     const z = T.zoneAt(result.meters);
     S.lastRun = {
       portrait: Art.rookieCanvas(),
-      name: S.pilot ? S.pilot.name : "Rookie",
+      name: pilotName(),
       meters: result.meters,
       zoneIndex: z.index, zoneName: z.zone.name, loop: z.loop,
       durationMs: result.durationMs, stardust: result.stardust || 0, nearMisses: result.nearMisses || 0,
@@ -698,11 +698,25 @@
     S.pilot = p;
     try { if (p) localStorage.setItem(PILOT, JSON.stringify(p)); else localStorage.removeItem(PILOT); } catch (e) {}
   }
+  // The name to show. Until the server has made this browser's pilot (on its first run), it's a made-up one kept here,
+  // which the pilot then gets.
+  let guestName = null;
+  function pilotName() {
+    if (S.pilot) return S.pilot.name;
+    try { guestName = localStorage.getItem(GUEST) || guestName; } catch (e) {}
+    if (!guestName) {
+      guestName = "Pilot_" + Math.floor(1e4 + Math.random() * 9e6);
+      try { localStorage.setItem(GUEST, guestName); } catch (e) {}
+    }
+    return guestName;
+  }
   let making = null;
   function newPilot(name) {
     loadPilot();   // another tab may have made one meanwhile
     if (S.pilot && !name) return Promise.resolve();
-    if (!making) making = apiCall("/pilot", name ? { name } : {}).then(setPilot).finally(() => { making = null; });
+    if (!making) making = apiCall("/pilot", { name: name || pilotName() })
+      .catch(e => { if (name || e.status !== 409) throw e; return apiCall("/pilot", {}); })   // number taken: the server picks one
+      .then(setPilot).finally(() => { making = null; });
     return making;
   }
   // The server doesn't accept this browser's token any more: use the backup code, or start a new pilot (progress stays)
@@ -748,7 +762,7 @@
   }
   function renderPilot() {
     const p = S.pilot;
-    $("pilotInput").value = p ? p.name : "";
+    $("pilotInput").value = pilotName();
     $("codeBox").textContent = p ? p.code || "No code yet: press New code" : "Fly a run or save a name to get your code";
     $("codeCopy").disabled = $("codeFile").disabled = !(p && p.code);
     $("codeNew").disabled = !p;
@@ -779,7 +793,7 @@
   }
   function downloadCode() {
     const url = URL.createObjectURL(new Blob(["Chog Dash backup code for " + S.pilot.name + "\n\n" + S.pilot.code +
-      "\n\nTo restore: open the game, tap Pilot at the top right, and enter this code.\nAnyone with this code can play as you.\n"], { type: "text/plain" }));
+      "\n\nTo restore: open the game, tap the pilot name at the top right, and enter this code.\nAnyone with this code can play as you.\n"], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url; a.download = "chog-dash-backup-code.txt";
     document.body.appendChild(a); a.click(); a.remove();
@@ -837,7 +851,7 @@
   function renderMe(me) {
     const ranked = me && me.rank;
     $("lbMe").innerHTML = '<div class="bar"><span class="you">YOU</span>' + (ranked ? '<div class="rk">#' + me.rank + "</div>" : "") +
-      '<div class="names"><div class="who">' + esc(S.pilot ? S.pilot.name : "New pilot") + "</div>" +
+      '<div class="names"><div class="who">' + esc(pilotName()) + "</div>" +
       (ranked ? "" : '<div class="hint">' + "Not ranked this week. Finish a run to get on the board." + "</div>") + "</div>" +
       (ranked ? '<div class="big">' + fmtM(me.meters) + "</div>" : "<button>Fly</button>") + "</div>";
     if (!ranked) $("lbMe").querySelector("button").onclick = play;
@@ -893,7 +907,6 @@
   }
   function fmtProgress(q) {
     const def = Q.ALL[q.id], unit = def.metric === "meters" ? " m" : "";
-    if (def.metric === "zone") return q.done ? "Reached" : "Not yet";
     if (def.metric === "cleanSeconds" || def.metric === "flySeconds") return fmtClock(q.progress * 1000) + " / " + fmtClock(q.target * 1000);
     return q.progress.toLocaleString() + " / " + q.target.toLocaleString() + unit;
   }

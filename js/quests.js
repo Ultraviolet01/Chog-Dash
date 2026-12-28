@@ -14,53 +14,60 @@
   // nearMisses, cleanSeconds (seconds flown if no life was used, else 0), flySeconds (seconds flown), runs (always 1).
   // Targets are tuned to the speed curve: about 1,000 m at 30 s, 3,000 m at 65 s, 5,000 m at 95 s, and
   // the Asteroid Belt at 2 minutes (6,754 m), Galactic Drift at 6 minutes (25,670 m).
-  // Pool sizes 10, 11 and 9 have no common factor, so the same three dailies come back only after 990 days,
-  // and each quest returns every 9 to 11 days. Keep the sizes coprime when adding quests.
+  //
+  // Every quest has a list of goals, and moves on to another one each time it comes round, so a year brings hundreds of
+  // different quests while each keeps its one badge. In a quest's text {n} is the goal and {s} its plural.
+  // Pool sizes 10, 11 and 9 have no common factor, so the same three dailies come back only after 990 days. Keep the
+  // sizes coprime when adding quests. The 9 weeklies have 6 goals each: 54 weeks without a repeat.
+  const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, k) => from + k * step);
   const DAILY = {
     easy: [
-      { id: "d-fly-1000", title: "Warm-up flight", desc: "Fly 1,000 m in one run", metric: "meters", scope: "run", target: 1000 },
-      { id: "d-dust-60", title: "Dust collector", desc: "Collect 60 Stardust today", metric: "stardust", scope: "day", target: 60 },
-      { id: "d-power-2", title: "Power hungry", desc: "Grab 2 power-ups today", metric: "powerups", scope: "day", target: 2 },
-      { id: "d-runs-3", title: "Frequent flyer", desc: "Finish 3 runs today", metric: "runs", scope: "day", target: 3 },
-      { id: "d-near-3", title: "Brush past", desc: "Get 3 near misses in one run", metric: "nearMisses", scope: "run", target: 3 },
-      { id: "d-time-3", title: "Flight time", desc: "Fly 3 minutes in total today", metric: "flySeconds", scope: "day", target: 180 },
-      { id: "d-total-3000", title: "Short hops", desc: "Fly 3,000 m in total today", metric: "meters", scope: "day", target: 3000 },
-      { id: "d-dust-30", title: "Pocket dust", desc: "Collect 30 Stardust in one run", metric: "stardust", scope: "run", target: 30 },
-      { id: "d-clean-30", title: "Clean start", desc: "Fly 30 seconds in one run without using a life", metric: "cleanSeconds", scope: "run", target: 30 },
-      { id: "d-runs-5", title: "Regular", desc: "Finish 5 runs today", metric: "runs", scope: "day", target: 5 },
+      { id: "d-fly-1000", title: "Warm-up flight", desc: "Fly {n} m in one run", metric: "meters", scope: "run", goals: range(600, 1500, 25) },
+      { id: "d-dust-60", title: "Dust collector", desc: "Collect {n} Stardust today", metric: "stardust", scope: "day", goals: range(40, 78, 1) },
+      { id: "d-power-2", title: "Power hungry", desc: "Grab {n} power-up{s} today", metric: "powerups", scope: "day", goals: [2, 3, 1] },
+      { id: "d-runs-3", title: "Frequent flyer", desc: "Finish {n} runs today", metric: "runs", scope: "day", goals: [3, 2, 4] },
+      { id: "d-near-3", title: "Brush past", desc: "Get {n} near misses in one run", metric: "nearMisses", scope: "run", goals: [3, 5, 2, 4] },
+      { id: "d-time-3", title: "Flight time", desc: "Fly {n} in total today", metric: "flySeconds", scope: "day", goals: range(120, 300, 5) },
+      { id: "d-total-3000", title: "Short hops", desc: "Fly {n} m in total today", metric: "meters", scope: "day", goals: range(2000, 5000, 75) },
+      { id: "d-dust-30", title: "Pocket dust", desc: "Collect {n} Stardust in one run", metric: "stardust", scope: "run", goals: range(15, 39, 1) },
+      { id: "d-clean-30", title: "Clean start", desc: "Fly {n} in one run without using a life", metric: "cleanSeconds", scope: "run", goals: range(20, 45, 1) },
+      { id: "d-runs-5", title: "Regular", desc: "Finish {n} runs today", metric: "runs", scope: "day", goals: [5, 7, 6] },
     ],
     medium: [
-      { id: "d-fly-3000", title: "Long haul", desc: "Fly 3,000 m in one run", metric: "meters", scope: "run", target: 3000 },
-      { id: "d-near-8", title: "Close shaves", desc: "Get 8 near misses in one run", metric: "nearMisses", scope: "run", target: 8 },
-      { id: "d-horn-1", title: "Golden find", desc: "Collect a Golden Horn today", metric: "horns", scope: "day", target: 1 },
-      { id: "d-total-8000", title: "Mileage", desc: "Fly 8,000 m in total today", metric: "meters", scope: "day", target: 8000 },
-      { id: "d-clean-60", title: "Steady hands", desc: "Fly 1 minute in one run without using a life", metric: "cleanSeconds", scope: "run", target: 60 },
-      { id: "d-power-4", title: "Power surge", desc: "Grab 4 power-ups today", metric: "powerups", scope: "day", target: 4 },
-      { id: "d-dust-80", title: "Dust trail", desc: "Collect 80 Stardust in one run", metric: "stardust", scope: "run", target: 80 },
-      { id: "d-time-8", title: "Long shift", desc: "Fly 8 minutes in total today", metric: "flySeconds", scope: "day", target: 480 },
-      { id: "d-near-15", title: "Daredevil", desc: "Get 15 near misses today", metric: "nearMisses", scope: "day", target: 15 },
-      { id: "d-fly-4000", title: "Far out", desc: "Fly 4,000 m in one run", metric: "meters", scope: "run", target: 4000 },
-      { id: "d-dust-120", title: "Dust hoarder", desc: "Collect 120 Stardust today", metric: "stardust", scope: "day", target: 120 },
+      { id: "d-fly-3000", title: "Long haul", desc: "Fly {n} m in one run", metric: "meters", scope: "run", goals: range(2000, 3400, 40) },
+      { id: "d-near-8", title: "Close shaves", desc: "Get {n} near misses in one run", metric: "nearMisses", scope: "run", goals: range(6, 10, 1) },
+      { id: "d-horn-1", title: "Golden find", desc: "Collect {n} Golden Horn{s} today", metric: "horns", scope: "day", goals: [1] },
+      { id: "d-total-8000", title: "Mileage", desc: "Fly {n} m in total today", metric: "meters", scope: "day", goals: range(6000, 11000, 125) },
+      { id: "d-clean-60", title: "Steady hands", desc: "Fly {n} in one run without using a life", metric: "cleanSeconds", scope: "run", goals: range(46, 80, 1) },
+      { id: "d-power-4", title: "Power surge", desc: "Grab {n} power-ups today", metric: "powerups", scope: "day", goals: [4, 6, 5] },
+      { id: "d-dust-80", title: "Dust trail", desc: "Collect {n} Stardust in one run", metric: "stardust", scope: "run", goals: range(55, 95, 1) },
+      { id: "d-time-8", title: "Long shift", desc: "Fly {n} in total today", metric: "flySeconds", scope: "day", goals: range(360, 600, 5) },
+      { id: "d-near-15", title: "Daredevil", desc: "Get {n} near misses today", metric: "nearMisses", scope: "day", goals: range(11, 20, 1) },
+      { id: "d-fly-4000", title: "Far out", desc: "Fly {n} m in one run", metric: "meters", scope: "run", goals: range(3450, 4600, 30) },
+      { id: "d-dust-120", title: "Dust hoarder", desc: "Collect {n} Stardust today", metric: "stardust", scope: "day", goals: range(90, 150, 1) },
     ],
     hard: [
-      { id: "d-zone-belt", title: "Belt runner", desc: "Reach the Asteroid Belt", metric: "zone", scope: "run", target: 2 },
-      { id: "d-fly-5000", title: "Deep space", desc: "Fly 5,000 m in one run", metric: "meters", scope: "run", target: 5000 },
-      { id: "d-dust-150", title: "Stardust storm", desc: "Collect 150 Stardust in one run", metric: "stardust", scope: "run", target: 150 },
-      { id: "d-clean-120", title: "Untouchable", desc: "Fly 2 minutes in one run without using a life", metric: "cleanSeconds", scope: "run", target: 120 },
-      { id: "d-power-3", title: "Fully charged", desc: "Grab 3 power-ups in one run", metric: "powerups", scope: "run", target: 3 },
-      { id: "d-horn-2", title: "Twin horns", desc: "Collect 2 Golden Horns today", metric: "horns", scope: "day", target: 2 },
-      { id: "d-near-15run", title: "Thrill seeker", desc: "Get 15 near misses in one run", metric: "nearMisses", scope: "run", target: 15 },
-      { id: "d-total-20000", title: "Endurance", desc: "Fly 20,000 m in total today", metric: "meters", scope: "day", target: 20000 },
-      { id: "d-time-15", title: "Marathon session", desc: "Fly 15 minutes in total today", metric: "flySeconds", scope: "day", target: 900 },
+      { id: "d-zone-belt", title: "Belt runner", desc: "Fly {n} m in one run, into the Asteroid Belt", metric: "meters", scope: "run", goals: range(6800, 7850, 25), glyph: "planet" },
+      { id: "d-fly-5000", title: "Deep space", desc: "Fly {n} m in one run", metric: "meters", scope: "run", goals: range(4650, 6300, 40) },
+      { id: "d-dust-150", title: "Stardust storm", desc: "Collect {n} Stardust in one run", metric: "stardust", scope: "run", goals: range(115, 165, 1) },
+      { id: "d-clean-120", title: "Untouchable", desc: "Fly {n} in one run without using a life", metric: "cleanSeconds", scope: "run", goals: range(90, 132, 1) },
+      { id: "d-power-3", title: "Fully charged", desc: "Grab {n} power-ups in one run", metric: "powerups", scope: "run", goals: [3, 5, 4] },
+      { id: "d-horn-2", title: "Twin horns", desc: "Collect {n} Golden Horns today", metric: "horns", scope: "day", goals: [2, 3] },
+      { id: "d-near-15run", title: "Thrill seeker", desc: "Get {n} near misses in one run", metric: "nearMisses", scope: "run", goals: range(12, 18, 1) },
+      { id: "d-total-20000", title: "Endurance", desc: "Fly {n} m in total today", metric: "meters", scope: "day", goals: range(14000, 22000, 200) },
+      { id: "d-time-15", title: "Marathon session", desc: "Fly {n} in total today", metric: "flySeconds", scope: "day", goals: range(660, 1080, 10) },
     ],
   };
   const WEEKLY = [
-    { id: "w-total-50000", title: "Marathon pilot", desc: "Fly 50,000 m in total this week", metric: "meters", scope: "week", target: 50000 },
-    { id: "w-zone-drift", title: "Drifter", desc: "Reach Galactic Drift", metric: "zone", scope: "run", target: 3 },
-    { id: "w-dust-1000", title: "Star hoarder", desc: "Collect 1,000 Stardust this week", metric: "stardust", scope: "week", target: 1000 },
-    { id: "w-dailies-12", title: "Dedicated", desc: "Complete 12 daily quests this week", metric: "dailies", scope: "week", target: 12 },
-    { id: "w-time-60", title: "Frequent pilot", desc: "Fly 60 minutes in total this week", metric: "flySeconds", scope: "week", target: 3600 },
-    { id: "w-horns-5", title: "Horn hunter", desc: "Collect 5 Golden Horns this week", metric: "horns", scope: "week", target: 5 },
+    { id: "w-total-50000", title: "Marathon pilot", desc: "Fly {n} m in total this week", metric: "meters", scope: "week", goals: range(40000, 65000, 5000) },
+    { id: "w-zone-drift", title: "Drifter", desc: "Fly {n} m in one run, into Galactic Drift", metric: "meters", scope: "run", goals: range(26000, 28500, 500), glyph: "planet" },
+    { id: "w-dust-1000", title: "Star hoarder", desc: "Collect {n} Stardust this week", metric: "stardust", scope: "week", goals: range(700, 1200, 100) },
+    { id: "w-dailies-12", title: "Dedicated", desc: "Complete {n} daily quests this week", metric: "dailies", scope: "week", goals: range(10, 15, 1) },
+    { id: "w-time-60", title: "Frequent pilot", desc: "Fly {n} in total this week", metric: "flySeconds", scope: "week", goals: range(2700, 4200, 300) },
+    { id: "w-horns-5", title: "Horn hunter", desc: "Collect {n} Golden Horns this week", metric: "horns", scope: "week", goals: range(4, 9, 1) },
+    { id: "w-near-100", title: "Nerves of steel", desc: "Get {n} near misses this week", metric: "nearMisses", scope: "week", goals: range(70, 120, 10) },
+    { id: "w-power-30", title: "Supercharged", desc: "Grab {n} power-ups this week", metric: "powerups", scope: "week", goals: range(20, 45, 5) },
+    { id: "w-runs-30", title: "Always flying", desc: "Finish {n} runs this week", metric: "runs", scope: "week", goals: range(20, 45, 5) },
   ];
   const STREAKS = [3, 7, 14, 30];   // Streak badge tiers: days in a row
   // A day counts toward the streak when all 3 dailies are done AND the runs that day add up to 5 minutes
@@ -120,10 +127,18 @@
   ["easy", "medium", "hard"].forEach(d => DAILY[d].forEach(q => { ALL[q.id] = Object.assign({ kind: "daily", difficulty: d }, q); }));
   WEEKLY.forEach(q => { ALL[q.id] = Object.assign({ kind: "weekly", difficulty: "weekly" }, q); });
 
+  // A quest's text with a goal filled in. Badges show the whole range: "Fly 600 to 1,500 m in one run"
+  const plain = n => n.toLocaleString("en-US");
+  const time = n => [n >= 60 ? Math.floor(n / 60) + " min" : "", n % 60 ? (n % 60) + " s" : ""].filter(Boolean).join(" ");
+  function questText(q, from, to) {
+    const f = /Seconds$/.test(q.metric) ? time : plain;
+    return q.desc.replace("{n}", f(from) + (to > from ? " to " + f(to) : "")).replace("{s}", to > 1 ? "s" : "");
+  }
+
   function badgeFor(id) {
     if (id === "streak") return { id, name: "Streak", desc: "Days in a row with all 3 dailies done and 5 minutes flown", color: COLOR.streak, glyph: "flame", kind: "streak" };
     const q = ALL[id];
-    return q ? { id, name: q.title, desc: q.desc, color: COLOR[q.difficulty], glyph: GLYPH[q.metric], kind: q.kind } : null;
+    return q ? { id, name: q.title, desc: questText(q, Math.min(...q.goals), Math.max(...q.goals)), color: COLOR[q.difficulty], glyph: q.glyph || GLYPH[q.metric], kind: q.kind } : null;
   }
   function allBadges() { return Object.keys(ALL).map(badgeFor).concat([badgeFor("streak")]); }
 
@@ -150,11 +165,21 @@
   // The same for everyone on a given day or week. Each pool is stepped through in a fixed order, so a
   // quest never repeats on back-to-back days and every quest comes round regularly.
   const at = (list, n) => list[((n % list.length) + list.length) % list.length];
+  // The quest with its goal for the nth time it comes round. Goals are taken in a mixed order, not simply rising.
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  function withGoal(q, n) {
+    const len = q.goals.length;
+    let step = Math.max(1, Math.round(len * 0.38));
+    while (gcd(step, len) > 1) step++;
+    const target = at(q.goals, n * step);
+    return Object.assign({}, ALL[q.id], { target, desc: questText(q, target, target) });
+  }
   function dailyFor(t) {
     const d = dayNumber(t);
-    return [at(DAILY.easy, d * 3), at(DAILY.medium, d * 4 + 1), at(DAILY.hard, d * 2 + 2)].map(q => ALL[q.id]);
+    return [[DAILY.easy, d * 3], [DAILY.medium, d * 4 + 1], [DAILY.hard, d * 2 + 2]]
+      .map(([pool, n]) => withGoal(at(pool, n), Math.floor(d / pool.length)));
   }
-  function weeklyFor(t) { return ALL[at(WEEKLY, weekNumber(t)).id]; }
+  function weeklyFor(t) { const w = weekNumber(t); return withGoal(at(WEEKLY, w), Math.floor(w / WEEKLY.length)); }
 
   // ---------- Progress ----------
   // Turns a run into the numbers quests count

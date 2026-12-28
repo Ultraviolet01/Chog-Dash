@@ -39,15 +39,16 @@ test("run quests take the best run, day and week quests add up, completed quests
   // A day whose dailies are d-dust-60 (adds up), d-horn-1 (adds up) and d-fly-5000 (best run)
   let t = wed;
   while (Q.dailyFor(t).map(q => q.id).join() !== "d-dust-60,d-horn-1,d-fly-5000" || Q.weekNumber(t + DAY) !== Q.weekNumber(t)) t += DAY;
+  const dust = Q.dailyFor(t)[0].target;
   const stats = o => Object.assign(Q.runStats({ meters: 0, durationMs: 1000, livesUsed: 0 }), o);
-  let r = Q.applyRun(null, stats({ stardust: 40, meters: 3000 }), t);
-  assert.deepStrictEqual([r.state.daily["d-dust-60"], r.state.daily["d-fly-5000"]], [40, 3000]);
+  let r = Q.applyRun(null, stats({ stardust: dust - 10, meters: 3000 }), t);
+  assert.deepStrictEqual([r.state.daily["d-dust-60"], r.state.daily["d-fly-5000"]], [dust - 10, 3000]);
   assert.deepStrictEqual(r.completed, []);
   r = Q.applyRun(r.state, stats({ stardust: 30, meters: 1000 }), t + 60000);
-  assert.strictEqual(r.state.daily["d-dust-60"], 60, "capped at the target");
+  assert.strictEqual(r.state.daily["d-dust-60"], dust, "capped at the target");
   assert.strictEqual(r.state.daily["d-fly-5000"], 3000, "one run must reach it");
   assert.deepStrictEqual(r.completed, ["d-dust-60"]);
-  r = Q.applyRun(r.state, stats({ stardust: 30, horns: 1, meters: 5100 }), t + 120000);
+  r = Q.applyRun(r.state, stats({ stardust: 30, horns: 1, meters: 7000 }), t + 120000);
   assert.deepStrictEqual(r.completed, ["d-horn-1", "d-fly-5000"]);
   assert.strictEqual(r.state.dailiesThisWeek, 3);
   // Next day: dailies reset, the week's count stays
@@ -59,10 +60,10 @@ test("run quests take the best run, day and week quests add up, completed quests
 test("weekly 'complete 12 dailies' counts finished dailies", () => {
   let state = null, t = Date.UTC(2026, 9, 12, 1);   // a Monday; move on to a week whose quest is w-dailies-12
   while (Q.weeklyFor(t).id !== "w-dailies-12") t += 7 * DAY;
-  const all = Q.runStats({ meters: 30000, stardust: 999, powerups: 9, horns: 3, nearMisses: 50, durationMs: 1000000, livesUsed: 0 });
+  const all = Q.runStats({ meters: 30000, stardust: 999, powerups: 9, horns: 3, nearMisses: 50, durationMs: 1200000, livesUsed: 0 });
   const done = [];
-  for (let i = 0; i < 4; i++) { const r = Q.applyRun(state, Object.assign({}, all, { runs: 5 }), t + i * DAY); state = r.state; done.push(...r.completed); }
-  assert.strictEqual(state.dailiesThisWeek, 12);
+  for (let i = 0; i < 5; i++) { const r = Q.applyRun(state, Object.assign({}, all, { runs: 9 }), t + i * DAY); state = r.state; done.push(...r.completed); }
+  assert.strictEqual(state.dailiesThisWeek, 15);
   assert.ok(done.includes("w-dailies-12"));
 });
 
@@ -116,7 +117,7 @@ test("streak lives: every 7th day in a row banks 1, 3, 5, 7 ... lives", () => {
 
 test("every quest and the streak has a badge", () => {
   const all = Q.allBadges();
-  assert.strictEqual(all.length, 10 + 11 + 9 + 6 + 1);
+  assert.strictEqual(all.length, 10 + 11 + 9 + 9 + 1);
   all.forEach(b => assert.ok(b.name && b.desc && /^#[0-9a-f]{6}$/.test(b.color) && Q.GLYPH_PATHS[b.glyph], b.id));
   assert.strictEqual(Q.badgeFor("nope"), null);
   assert.strictEqual(Q.runStats({ meters: 500, durationMs: 90000, livesUsed: 1 }).cleanSeconds, 0);
@@ -126,7 +127,7 @@ test("every quest and the streak has a badge", () => {
 // Plays 5-minute runs that finish any daily until the day counts for the streak
 function playDay(rec, t) {
   const stats = Q.runStats({ meters: 10000, durationMs: 300000, stardust: 400, powerups: 9, horns: 4, nearMisses: 30, livesUsed: 0 });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const out = Q.progressRun(rec, stats, t + i * 310000);
     rec = out.rec;
     if (out.result.streakDay) return { rec, result: out.result };
@@ -155,4 +156,22 @@ test("a week of full days: badges, the streak and a banked life; a missed day re
   assert.ok(v.daily.every(q => q.done && q.progress === q.target));
   const later = Q.questView(rec, wed + 9 * DAY);
   assert.deepStrictEqual([later.streak, later.bestStreak, later.bankLives], [0, 7, 1], "broken, but the best streak and lives stay");
+});
+
+test("a year of quests: goals change, difficulties keep their order, and weeklies never repeat", () => {
+  const days = Array.from({ length: 365 }, (_, i) => Q.dailyFor(wed + i * DAY)), key = q => q.id + ":" + q.target;
+  assert.strictEqual(new Set(days.map(d => d.map(key).join())).size, 365, "no day repeats");
+  const distinct = new Set(days.flat().map(key)).size;
+  assert.ok(distinct >= 600, distinct + " different dailies");
+  assert.strictEqual(new Set(Array.from({ length: 53 }, (_, i) => key(Q.weeklyFor(wed + i * 7 * DAY)))).size, 53);
+  days.flat().forEach(q => assert.ok(q.target > 0 && !/[{}]|NaN|undefined/.test(q.desc), q.desc));
+  // The same kind of quest is always harder in a harder pool
+  [["meters", "run"], ["meters", "day"], ["stardust", "run"], ["stardust", "day"], ["cleanSeconds", "run"], ["flySeconds", "day"], ["nearMisses", "run"], ["powerups", "day"]].forEach(([m, sc]) => {
+    const pools = [Q.DAILY.easy, Q.DAILY.medium, Q.DAILY.hard]
+      .map(p => p.filter(q => q.metric === m && q.scope === sc).flatMap(q => q.goals)).filter(g => g.length);
+    for (let i = 1; i < pools.length; i++) assert.ok(Math.min(...pools[i]) > Math.max(...pools[i - 1]), m + " " + sc);
+  });
+  const Rules = require("../js/rules.js"), zones = id => [...new Set(Q.ALL[id].goals.map(m => Rules.zoneAt(m).number))];
+  assert.deepStrictEqual([zones("d-zone-belt"), zones("w-zone-drift")], [[2], [3]], "goals are inside the zone they name");
+  assert.strictEqual(Q.badgeFor("d-fly-1000").desc, "Fly 600 to 1,500 m in one run");
 });

@@ -32,11 +32,14 @@ const { memoryStore } = require(R + 'lib/store.js');
   await load();
 
   // ---------- Pilot name ----------
-  assert.strictEqual(await text('#pilotChipText'), 'Pilot', 'no login: nothing to do before playing');
+  const made = await text('#pilotChipText');
+  assert.match(made, /^Pilot_\d{5,7}$/, 'a numbered name from the start');
+  await load();
+  assert.strictEqual(await text('#pilotChipText'), made, 'the browser remembers it');
   await p.click('#playBtn');
   await has('msg', 'Ranked run: flying as Pilot_\\d+');
   await p.click('#hudMenuBtn');
-  assert.match(await text('#pilotChipText'), /^Pilot_\d+$/, 'a pilot was made for this browser');
+  assert.strictEqual(await text('#pilotChipText'), made, 'a pilot was made for this browser');
   await p.click('#pilotChip');
   await p.fill('#pilotInput', 'x'); await p.click('#pilotSave');
   await has('pilotStatus', '3 to 16');
@@ -118,9 +121,11 @@ const { memoryStore } = require(R + 'lib/store.js');
   await p.evaluate(() => { const d = DashQuests.dayNumber(Date.now()), q = DashProgress.load();
     localStorage.setItem('chogDashQuests', JSON.stringify(Object.assign(q, { badges: { 'd-fly-1000': { count: 5, first: 1 } }, streak: { lastDay: d, count: 8 }, lives: 2, at: Date.now() }))); });
   await Promise.all([p.waitForResponse(r => r.url().endsWith('/api/save') && /best/.test(r.request().postData())), load()]);
+  const bestNow = await p.evaluate(() => Number(localStorage.getItem('chogDashPracticeBest')));   // later runs may have gone further
+  assert.ok(bestNow >= best);
   await p.evaluate(() => localStorage.clear());
   await load();
-  assert.strictEqual(await text('#pilotChipText'), 'Pilot', 'browser data deleted');
+  assert.match(await text('#pilotChipText'), /^Pilot_\d+$/, 'browser data deleted');
   assert.strictEqual(await text('#bestValue'), '0 m');
   await p.click('#pilotChip');
   await p.fill('#restoreInput', 'AAAA-BBBB-CCCC-DDDD'); await p.click('#restoreBtn');
@@ -128,7 +133,7 @@ const { memoryStore } = require(R + 'lib/store.js');
   await p.fill('#restoreInput', code.toLowerCase()); await p.press('#restoreInput', 'Enter');
   await has('restoreStatus', 'Welcome back, Rocket_1');
   await p.click('#pilotBack');
-  assert.deepStrictEqual([await text('#pilotChipText'), await text('#bestValue')], ['Rocket_1', best + ' m'], 'name and best are back');
+  assert.deepStrictEqual([await text('#pilotChipText'), await text('#bestValue')], ['Rocket_1', bestNow + ' m'], 'name and best are back');
   await p.click('#questBtn');
   assert.match((await text('#questBody')).replace(/\s/g, ''), /8DAYSTREAK/);
   assert.strictEqual(await p.evaluate(() => DashProgress.lives()), 2);
@@ -152,7 +157,7 @@ const { memoryStore } = require(R + 'lib/store.js');
   await has('msg', 'Not ranked: Leaderboard server not reachable');
   await p.keyboard.press('Space');
   await until(() => DashUI._game().state === 'playing');
-  await crash();
+  for (let i = 0; i < 40 && await p.evaluate(() => DashUI._game().state === 'playing'); i++) { await crash(); await p.waitForTimeout(250); }   // the 2 streak lives go first
   await until(() => DashUI._game().state === 'dead');
   assert.deepStrictEqual(errs, []);
   console.log('PASS leaderboard');
