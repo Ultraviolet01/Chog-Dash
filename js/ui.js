@@ -13,7 +13,7 @@
 
   let game;
   const S = {
-    pilot: null,            // { token, name }: this device's pilot on the leaderboard, once a name is picked
+    pilot: null,            // { token, name, code, codeSaved }: this browser's pilot, made on its first run. No login: it's just remembered
     runId: null, activeRunId: null, activeWait: null, sessionWait: null, startedReq: -1, runStatus: { text: "", kind: "" }, sessionReq: 0, runCounter: 0,
     lastRun: null,          // the finished run, for the run card
   };
@@ -67,13 +67,14 @@
   // ---------- Start ----------
   function start() {
     loadPilot();
+    syncSave();
     $("goFace").src = Art.rookieCanvas().toDataURL();
     game = root.DashGame.init({ onReady, onStart, onEnd, onRetry: playAgain });
     $("playBtn").onclick = play;
-    $("pilotChip").onclick = () => openPilot("menuPanel");
+    $("pilotChip").onclick = openPilot;
     $("lbBtn").onclick = () => openLeaderboard();
     $("howBtn").onclick = openHow;
-    $("pilotBack").onclick = closePilot;
+    $("pilotBack").onclick = () => show("menuPanel");
     $("lbBack").onclick = () => show("menuPanel");
     $("lbPrev").onclick = () => openLeaderboard(lbWeek - 1);
     $("lbRefresh").onclick = () => openLeaderboard(lbWeek);
@@ -94,6 +95,11 @@
     refreshHome();
     $("hudMenuBtn").onclick = backToMenu;
     $("pilotSave").onclick = savePilot;
+    $("codeCopy").onclick = copyCode;
+    $("codeFile").onclick = downloadCode;
+    $("codeNew").onclick = replaceCode;
+    $("restoreBtn").onclick = restorePilot;
+    $("restoreInput").addEventListener("keydown", e => { if (e.key === "Enter") restorePilot(); });
     $("pilotInput").addEventListener("keydown", e => { if (e.key === "Enter") savePilot(); });
     $("cardBtn").onclick = openCard;
     $("againBtn").onclick = playAgain;
@@ -289,8 +295,9 @@
   // ---------- Home screen ----------
   function refreshHome() {
     $("bestValue").textContent = readNum(BEST).toLocaleString() + " m";
-    $("pilotChipText").textContent = S.pilot ? S.pilot.name : "Pilot name";
-    $("pilotDot").classList.toggle("on", !!S.pilot);
+    $("pilotChipText").textContent = S.pilot ? S.pilot.name : "Pilot";
+    $("pilotDot").classList.toggle("on", !!S.pilot && !!S.pilot.codeSaved);
+    $("pilotDot").classList.toggle("todo", !!S.pilot && !S.pilot.codeSaved);   // backup code not saved yet
     placeHero();
   }
   // On tall screens, place the home screen rocket in the gap between PLAY and the bottom buttons
@@ -376,18 +383,19 @@
     const prevBest = readNum(BEST);
     rememberRun(result, prevBest);
     writeNum(BEST, Math.max(prevBest, result.meters));
-    // Quests, badges, the streak and streak lives are kept on this device
+    // Quests, badges, the streak and streak lives are kept in this browser, with a copy on the server (syncSave)
     const earned = Progress.finish(result);
     S.quests = Progress.view();
     gameOver(result, prevBest);
-    goNotes(questLines(earned));
+    goNotes(questLines(earned).concat(result.meters > prevBest && S.pilot && !S.pilot.codeSaved ? ["Keep this safe: Home, then tap " + S.pilot.name + " to save your backup code"] : []));
     if (earned.badges.length) revealBadges(earned.badges);
     if (earned.livesEarned) revealBadges([{ lives: earned.livesEarned, day: earned.streakDay }]);
     renderQuestStrip();
     submitRun(result);
+    syncSave();
   }
 
-  // Sends the run to the weekly leaderboard, when this device has a pilot name
+  // Sends the run to the weekly leaderboard
   function submitRun(result) {
     if (!S.activeRunId && !S.activeWait) { goStatus([S.runStatus.text, "warn"]); return; }
     const run = S.runCounter, live = () => run === S.runCounter && game.state === "dead";
@@ -650,19 +658,22 @@
   }
 
   // ---------- Leaderboard run session ----------
-  // With a pilot name, every run gets a session from the server when the ready screen shows, and is submitted with it
+  // Every run gets a session from the server when the ready screen shows, and is submitted with it
+  async function startSession() {
+    if (!S.pilot) await newPilot();
+    try { return await apiCall("/run/start", {}, S.pilot.token); }
+    catch (e) {
+      if (e.status !== 401) throw e;
+      await reclaimPilot();
+      return apiCall("/run/start", {}, S.pilot.token);
+    }
+  }
   async function requestRunSession() {
     S.runId = null;
     const req = ++S.sessionReq;
-    if (!S.pilot) {
-      S.runStatus = { text: "Not ranked: pick a pilot name to get on the leaderboard", kind: "warn" };
-      renderReady();
-      autoStartIfWaiting();
-      return;
-    }
     S.runStatus = { text: "Checking the leaderboard...", kind: "" };
     renderReady();
-    const call = apiCall("/run/start", {}, S.pilot.token);
+    const call = startSession();
     S.sessionWait = { req, promise: call.then(r => r.runId, () => null) };
     try {
       const r = await call;
@@ -671,15 +682,15 @@
       S.runStatus = { text: "Ranked run: flying as " + S.pilot.name, kind: "good" };
     } catch (e) {
       if (req !== S.sessionReq) return;
-      if (e.status === 401) setPilot(null);
       S.runStatus = { text: "Not ranked: " + e.message, kind: "warn" };
     }
     if (game.state === "ready") renderReady();
     autoStartIfWaiting();
   }
 
-  // ---------- Pilot name ----------
-  // A pilot is a name claimed from this device. The server's token, kept here, is what proves the name is yours.
+  // ---------- Pilot: remembered by the browser, no login ----------
+  // The server makes a pilot on the first run. Its token, kept here, says which pilot this browser is; its backup code
+  // brings the pilot and its progress to another browser.
   function loadPilot() {
     try { const p = JSON.parse(localStorage.getItem(PILOT)); S.pilot = p && p.token && p.name ? p : null; } catch (e) { S.pilot = null; }
   }
@@ -687,33 +698,119 @@
     S.pilot = p;
     try { if (p) localStorage.setItem(PILOT, JSON.stringify(p)); else localStorage.removeItem(PILOT); } catch (e) {}
   }
-  let pilotReturn = "menuPanel";
-  function openPilot(back) {
-    pilotReturn = back;
-    $("pilotInput").value = S.pilot ? S.pilot.name : "";
-    setStatus($("pilotStatus"), "");
-    show("pilotPanel");
-    if (!isTouch) $("pilotInput").focus();
+  let making = null;
+  function newPilot(name) {
+    loadPilot();   // another tab may have made one meanwhile
+    if (S.pilot && !name) return Promise.resolve();
+    if (!making) making = apiCall("/pilot", name ? { name } : {}).then(setPilot).finally(() => { making = null; });
+    return making;
   }
-  function closePilot() { if (pilotReturn === "lbPanel") openLeaderboard(); else show("menuPanel"); }
-  async function savePilot() {
-    const ps = $("pilotStatus"), name = $("pilotInput").value.trim();
-    if (!/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(name)) {
-      setStatus(ps, "Use 3 to 16 letters, numbers or underscores, starting with a letter.", "err");
+  // The server doesn't accept this browser's token any more: use the backup code, or start a new pilot (progress stays)
+  async function reclaimPilot() {
+    const old = S.pilot;
+    if (old && old.code) {
+      try {
+        const r = await apiCall("/restore", { code: old.code });
+        setPilot({ token: r.token, name: r.name, code: old.code, codeSaved: old.codeSaved });
+        return;
+      } catch (e) { if (e.status !== 404) throw e; }
+    }
+    setPilot(null);
+    await newPilot();
+  }
+
+  // Keeps the server's copy of the progress up to date: merges it with this browser's, then stores the result
+  async function syncSave() {
+    const p = S.pilot;
+    if (!p) return;
+    try {
+      const { save } = await apiCall("/save", {}, p.token);
+      if (S.pilot !== p) return;   // another pilot was restored meanwhile
+      useSave(save);
+      await apiCall("/save", { save: { best: readNum(BEST), quests: Progress.load() } }, p.token);
+    } catch (e) {}   // tried again after the next run
+  }
+  function useSave(save) {
+    if (save) {
+      writeNum(BEST, Math.max(readNum(BEST), Number(save.best) || 0));
+      Progress.merge(save.quests);
+    }
+    if (game && game.state === "menu") refreshHome();
+  }
+
+  let confirmRestore = false;
+  function openPilot() {
+    $("restoreInput").value = "";
+    ["pilotStatus", "codeStatus", "restoreStatus"].forEach(id => setStatus($(id), ""));
+    confirmRestore = false;
+    renderPilot();
+    show("pilotPanel");
+  }
+  function renderPilot() {
+    const p = S.pilot;
+    $("pilotInput").value = p ? p.name : "";
+    $("codeBox").textContent = p ? p.code || "No code yet: press New code" : "Fly a run or save a name to get your code";
+    $("codeCopy").disabled = $("codeFile").disabled = !(p && p.code);
+    $("codeNew").disabled = !p;
+  }
+  // Runs a pilot panel action with its button off, and shows an error if it fails
+  async function pilotAction(btn, status, fn) {
+    $(btn).disabled = true;
+    try { await fn($(status)); } catch (e) { setStatus($(status), e.message, "err"); }
+    $(btn).disabled = false;
+  }
+  const savePilot = () => pilotAction("pilotSave", "pilotStatus", async st => {
+    const name = $("pilotInput").value.trim();
+    if (!/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(name)) throw new Error("Use 3 to 16 letters, numbers or underscores, starting with a letter.");
+    setStatus(st, "Saving...");
+    const rename = async () => { const r = await apiCall("/pilot", { name }, S.pilot.token); setPilot(Object.assign({}, S.pilot, r)); };
+    if (!S.pilot) { await newPilot(name); syncSave(); }
+    else await rename().catch(async e => { if (e.status !== 401) throw e; await reclaimPilot(); await rename(); });
+    renderPilot();
+    setStatus(st, "Saved. You'll show up as " + S.pilot.name + ".", "ok");
+  });
+  function codeKept(text) {
+    setPilot(Object.assign({}, S.pilot, { codeSaved: true }));
+    setStatus($("codeStatus"), text, "ok");
+  }
+  async function copyCode() {
+    try { await navigator.clipboard.writeText(S.pilot.code); codeKept("Copied. Paste it somewhere safe, outside this browser."); }
+    catch (e) { setStatus($("codeStatus"), "Couldn't copy here. Write the code down, or download it.", "err"); }
+  }
+  function downloadCode() {
+    const url = URL.createObjectURL(new Blob(["Chog Dash backup code for " + S.pilot.name + "\n\n" + S.pilot.code +
+      "\n\nTo restore: open the game, tap Pilot at the top right, and enter this code.\nAnyone with this code can play as you.\n"], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "chog-dash-backup-code.txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    codeKept("Downloaded chog-dash-backup-code.txt.");
+  }
+  const replaceCode = () => pilotAction("codeNew", "codeStatus", async st => {
+    const { code } = await apiCall("/code", {}, S.pilot.token);
+    setPilot(Object.assign({}, S.pilot, { code, codeSaved: false }));
+    renderPilot();
+    setStatus(st, "New code ready. The old one no longer works.", "ok");
+  });
+  const restorePilot = () => pilotAction("restoreBtn", "restoreStatus", async st => {
+    const code = $("restoreInput").value.trim().toUpperCase();
+    if (!code) throw new Error("Enter your backup code.");
+    if (!confirmRestore && (S.pilot || readNum(BEST) > 0)) {
+      confirmRestore = true;
+      setStatus(st, "This replaces " + (S.pilot ? S.pilot.name : "the progress") + " in this browser. Save its backup code first if you want to keep it, then press Restore again.");
       return;
     }
-    $("pilotSave").disabled = true;
-    setStatus(ps, "Saving...");
-    try {
-      const claim = () => apiCall("/pilot", { name }, S.pilot && S.pilot.token);
-      // 401: the server no longer knows this pilot, so the name is claimed for a new one
-      setPilot(await claim().catch(e => { if (e.status !== 401 || !S.pilot) throw e; setPilot(null); return claim(); }));
-      setStatus(ps, "Saved. You'll show up as " + S.pilot.name + ".", "ok");
-    } catch (e) {
-      setStatus(ps, e.message, "err");
-    }
-    $("pilotSave").disabled = false;
-  }
+    setStatus(st, "Restoring...");
+    const r = await apiCall("/restore", { code });
+    confirmRestore = false;
+    setPilot({ token: r.token, name: r.name, code, codeSaved: true });
+    Progress.clear();
+    writeNum(BEST, 0);
+    useSave(r.save);
+    renderPilot();
+    $("restoreInput").value = "";
+    setStatus(st, "Welcome back, " + r.name + ". Your progress is restored.", "ok");
+  });
 
   // ---------- Leaderboard view ----------
   // Weekly board: podium for the top 3, rows below, and the player's own standing pinned at the bottom.
@@ -740,10 +837,10 @@
   function renderMe(me) {
     const ranked = me && me.rank;
     $("lbMe").innerHTML = '<div class="bar"><span class="you">YOU</span>' + (ranked ? '<div class="rk">#' + me.rank + "</div>" : "") +
-      '<div class="names"><div class="who">' + esc(S.pilot ? S.pilot.name : "No pilot name yet") + "</div>" +
-      (ranked ? "" : '<div class="hint">' + (S.pilot ? "Not ranked this week. Finish a run to get on the board." : "Pick a pilot name to get on the board.") + "</div>") + "</div>" +
-      (ranked ? '<div class="big">' + fmtM(me.meters) + "</div>" : "<button>" + (S.pilot ? "Fly" : "Pick a name") + "</button>") + "</div>";
-    if (!ranked) $("lbMe").querySelector("button").onclick = S.pilot ? play : () => openPilot("lbPanel");
+      '<div class="names"><div class="who">' + esc(S.pilot ? S.pilot.name : "New pilot") + "</div>" +
+      (ranked ? "" : '<div class="hint">' + "Not ranked this week. Finish a run to get on the board." + "</div>") + "</div>" +
+      (ranked ? '<div class="big">' + fmtM(me.meters) + "</div>" : "<button>Fly</button>") + "</div>";
+    if (!ranked) $("lbMe").querySelector("button").onclick = play;
   }
 
   async function openLeaderboard(week) {
@@ -967,7 +1064,7 @@
       '<div class="qbadges">' + all.map(b => '<button class="qb' + (mine[b.id] ? " on" : "") + (r.pin === b.id ? " pinned" : "") + '" data-id="' + b.id + '" title="' + esc(b.name) + '">' +
         badgeIcon(b, mine[b.id] ? mine[b.id].tier : -1) + (r.pin === b.id ? '<span class="qpin">' + GLYPHS.pin + "</span>" : "") + "</button>").join("") + "</div>" +
       '<div class="qbinfo" id="qbInfo">Tap a badge to see how to earn it.</div>' +
-      '<p class="lb-rule">Every run counts. Progress is kept on this device. Dailies reset at 00:00 UTC, the weekly quest on Monday. Badges level up: Bronze, Silver, Gold, Platinum.</p>';
+      '<p class="lb-rule">Every run counts. Your backup code (tap your name on the home screen) keeps your progress safe. Dailies reset at 00:00 UTC, the weekly quest on Monday. Badges level up: Bronze, Silver, Gold, Platinum.</p>';
     [...document.querySelectorAll("#questBody .qb")].forEach(el => { el.onclick = () => badgeInfo(r, el.dataset.id); });
     const tick = () => {
       const now = Date.now() + skew;

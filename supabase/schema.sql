@@ -6,7 +6,7 @@
 -- Browsers never talk to the database: row level security is on with no policies, and the
 -- functions can only be run by the service role.
 
--- Small records: pilot names and run sessions.
+-- Small records: pilot names, hashed backup codes, saved progress and run sessions.
 create table if not exists dash_kv (
   key text primary key,
   value jsonb not null,

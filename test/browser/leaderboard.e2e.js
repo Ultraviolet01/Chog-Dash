@@ -1,5 +1,5 @@
 /*
- * Browser test of pilot names, ranked runs, the weekly leaderboard and saved quests, on the real dev server.
+ * Browser test of pilots (made without a login), backup codes, ranked runs, the weekly leaderboard and saved quests, on the real dev server.
  */
 const { chromium } = require('playwright-core');
 const { skipHighScore } = require('./high-score.js');
@@ -32,7 +32,11 @@ const { memoryStore } = require(R + 'lib/store.js');
   await load();
 
   // ---------- Pilot name ----------
-  assert.strictEqual(await text('#pilotChipText'), 'Pilot name');
+  assert.strictEqual(await text('#pilotChipText'), 'Pilot', 'no login: nothing to do before playing');
+  await p.click('#playBtn');
+  await has('msg', 'Ranked run: flying as Pilot_\\d+');
+  await p.click('#hudMenuBtn');
+  assert.match(await text('#pilotChipText'), /^Pilot_\d+$/, 'a pilot was made for this browser');
   await p.click('#pilotChip');
   await p.fill('#pilotInput', 'x'); await p.click('#pilotSave');
   await has('pilotStatus', '3 to 16');
@@ -102,16 +106,49 @@ const { memoryStore } = require(R + 'lib/store.js');
   await p.click('#lbNext'); await until(() => document.querySelectorAll('#lbPanel .lb-entry').length === 4);
   await p.click('#lbBack');
 
-  // ---------- A pilot the server no longer knows: told so, and saving a name again works ----------
+  // ---------- Backup code: another browser, with no data, becomes the same pilot ----------
+  await until(() => /Rocket_1/.test(document.getElementById('pilotChipText').textContent));
+  await p.click('#pilotChip');
+  const code = await text('#codeBox');
+  assert.match(code, /^(\w{4}-){3}\w{4}$/);
+  await shot('backup');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#codeFile')]);
+  assert.ok(fs.readFileSync(await dl.path(), 'utf8').includes(code), 'the file has the code');
+  // Some progress to bring along (a badge and a streak), saved with the server when the page loads
+  await p.evaluate(() => { const d = DashQuests.dayNumber(Date.now()), q = DashProgress.load();
+    localStorage.setItem('chogDashQuests', JSON.stringify(Object.assign(q, { badges: { 'd-fly-1000': { count: 5, first: 1 } }, streak: { lastDay: d, count: 8 }, lives: 2, at: Date.now() }))); });
+  await Promise.all([p.waitForResponse(r => r.url().endsWith('/api/save') && /best/.test(r.request().postData())), load()]);
+  await p.evaluate(() => localStorage.clear());
+  await load();
+  assert.strictEqual(await text('#pilotChipText'), 'Pilot', 'browser data deleted');
+  assert.strictEqual(await text('#bestValue'), '0 m');
+  await p.click('#pilotChip');
+  await p.fill('#restoreInput', 'AAAA-BBBB-CCCC-DDDD'); await p.click('#restoreBtn');
+  await has('restoreStatus', "doesn't match");
+  await p.fill('#restoreInput', code.toLowerCase()); await p.press('#restoreInput', 'Enter');
+  await has('restoreStatus', 'Welcome back, Rocket_1');
+  await p.click('#pilotBack');
+  assert.deepStrictEqual([await text('#pilotChipText'), await text('#bestValue')], ['Rocket_1', best + ' m'], 'name and best are back');
+  await p.click('#questBtn');
+  assert.match((await text('#questBody')).replace(/\s/g, ''), /8DAYSTREAK/);
+  assert.strictEqual(await p.evaluate(() => DashProgress.lives()), 2);
+  await p.click('#questBack'); await p.click('#lbBtn'); await has('lbMe', '#4');
+  await p.click('#lbBack');
+
+  // ---------- Restoring over another pilot asks first ----------
+  await p.click('#pilotChip'); await p.fill('#restoreInput', code); await p.click('#restoreBtn');
+  await has('restoreStatus', 'This replaces Rocket_1');
+
+  // ---------- A token the server no longer accepts: the pilot comes back by itself ----------
   await p.unroute('**/api/run/start');
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('chogDashPilot')); s.token = s.token.slice(0, -3) + 'xxx'; localStorage.setItem('chogDashPilot', JSON.stringify(s)); });
   await load();
-  await p.click('#pilotChip'); await p.fill('#pilotInput', 'Rocket_2'); await p.click('#pilotSave');
-  await has('pilotStatus', 'Saved.*Rocket_2');
+  await p.click('#playBtn'); await has('msg', 'Ranked run: flying as Rocket_1');
+  await p.click('#hudMenuBtn');
 
   // ---------- No server: the game still plays ----------
   await p.route('**/api/**', r => r.abort());
-  await p.click('#pilotBack'); await p.click('#playBtn');
+  await p.click('#playBtn');
   await has('msg', 'Not ranked: Leaderboard server not reachable');
   await p.keyboard.press('Space');
   await until(() => DashUI._game().state === 'playing');

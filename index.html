@@ -129,7 +129,7 @@
       <div id="bestChip" class="chip best-chip"><span class="chip-label">BEST</span><span id="bestValue">0 m</span></div>
     </div>
     <div class="top-right">
-      <button id="pilotChip" class="chip chip-btn" title="Your name on the leaderboard"><span class="dot" id="pilotDot"></span><span id="pilotChipText">Pilot name</span></button>
+      <button id="pilotChip" class="chip chip-btn" title="Your name and backup code"><span class="dot" id="pilotDot"></span><span id="pilotChipText">Pilot</span></button>
       <button id="muteBtn" class="chip chip-btn mute-btn" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
       <button id="fsBtn" class="chip chip-btn fs-btn" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-open" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-close" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span class="fs-label">Full screen</span></button>
     </div>
@@ -204,7 +204,7 @@
           <div class="how-kicker">5 · QUESTS &amp; STREAK</div>
           <div id="howStreak" class="how-visual how-streak"></div>
           <ul class="how-points">
-            <li><b>Quests:</b> 3 dailies (easy, medium, hard) and 1 weekly. Each one earns a badge, kept in this browser.</li>
+            <li><b>Quests:</b> 3 dailies (easy, medium, hard) and 1 weekly. Each one earns a badge.</li>
             <li><b>A streak day</b> needs both: all 3 dailies done <b>and</b> 5 minutes flown that day. Days change at 00:00 UTC.</li>
             <li><b>Keep it going</b> every day. Miss a full day and it starts again from day 1. Your best streak is kept.</li>
             <li><b>Streak lives:</b> every 7 days in a row banks lives: 7 days <b>+1</b>, 14 days <b>+3</b>, 21 days <b>+5</b>, and so on. They are earned again after a restart.</li>
@@ -215,10 +215,9 @@
           <div class="how-kicker">6 · RANKS</div>
           <div id="howRanks" class="how-visual"></div>
           <ul class="how-points">
-            <li><b>Pick a pilot name</b> and every run you fly counts for the weekly leaderboard. No account, no email.</li>
+            <li><b>No login.</b> Every run counts for the weekly leaderboard, and the browser remembers you. Tap <b>Pilot</b> on the home screen to change your name.</li>
             <li><b>Your best run of the week</b> is the one that ranks. The board resets every Monday 00:00 UTC.</li>
-            <li>No name? You can still fly, and your best distance is saved in this browser.</li>
-            <li>Your pilot name belongs to this browser. Clearing its data loses the name.</li>
+            <li><b>Backup code:</b> save it to get your name, rank, quests and streak back on another computer or browser, or after clearing your browser data.</li>
           </ul>
         </section>
       </div>
@@ -231,18 +230,39 @@
   </div>
 </div>
 
-<!-- Pilot name: the player's name on the leaderboard -->
+<!-- Pilot: the player's name, and the backup code that restores them in another browser. There is no login. -->
 <div id="pilotPanel" class="panel">
   <div class="wrap">
     <div class="row"><button id="pilotBack" class="ghost">Back</button></div>
-    <h2>Pilot name</h2>
+    <h2>Your pilot</h2>
     <div class="card">
-      <p class="pilot-note">Shown on the weekly leaderboard. 3 to 16 letters, numbers or underscores, starting with a letter.</p>
+      <h3>Name</h3>
+      <p class="pilot-note">Shown on the weekly leaderboard. 3 to 16 letters, numbers or underscores.</p>
       <div class="row">
         <input id="pilotInput" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pilot name" aria-label="Pilot name">
         <button id="pilotSave">Save</button>
       </div>
       <div id="pilotStatus" class="status" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Backup code</h3>
+      <p class="pilot-note">No login needed: this browser remembers you. Keep this code to move to another computer or browser, or to come back after clearing your browser data. Anyone with it can play as you.</p>
+      <div id="codeBox" class="code-box"></div>
+      <div class="row">
+        <button id="codeCopy">Copy</button>
+        <button id="codeFile" class="ghost">Download</button>
+        <button id="codeNew" class="ghost" title="Makes a new code. The old one stops working.">New code</button>
+      </div>
+      <div id="codeStatus" class="status" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Have a code?</h3>
+      <p class="pilot-note">Brings back your name, rank, best distance, quests, badges and streak.</p>
+      <div class="row">
+        <input id="restoreInput" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Backup code">
+        <button id="restoreBtn">Restore</button>
+      </div>
+      <div id="restoreStatus" class="status" role="status"></div>
     </div>
   </div>
 </div>

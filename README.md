@@ -10,12 +10,12 @@ Play it at https://chog-dash.vercel.app (desktop and phone browsers, nothing to 
 - Top: your best distance and your pilot name.
 - Bottom: Ranks (leaderboard), Quests and How to play.
 
-## Pilot name and leaderboard
+## No login: the browser remembers you
 
-- Anyone can play straight away. To get on the weekly leaderboard, pick a pilot name: no account, no email, no password.
-- With a name, every run is checked by the server and your best run of the week ranks. The board resets every Monday 00:00 UTC.
-- The name belongs to the browser it was picked in. Clearing the browser's data loses it.
-- Without a name, or without a server, the game plays the same and your best distance is saved in the browser.
+- Open the game and play. The first run gives the browser a pilot with a made-up name (Pilot_12345), and every run counts for the weekly leaderboard. Tap the name on the home screen to change it.
+- Your best run of the week ranks. The board resets every Monday 00:00 UTC.
+- **Backup code:** the same screen shows a code to copy or download. Enter it in another browser or computer, or after clearing your browser data, to get your name, rank, best distance, quests, badges and streak back. Anyone with the code can play as you; New code replaces it.
+- Without a server the game plays the same, with progress saved in the browser only.
 - Details in [docs/LEADERBOARD.md](docs/LEADERBOARD.md).
 
 ## Quests, badges and streak
@@ -24,7 +24,7 @@ Play it at https://chog-dash.vercel.app (desktop and phone browsers, nothing to 
 - Each quest earns a badge that levels up: Bronze, Silver, Gold, Platinum (1, 5, 15 and 40 completions). One earned badge can be pinned to your run card.
 - A day counts for the streak when all 3 dailies are done and you flew at least 5 minutes.
 - Every 7 days in a row bank streak lives (+1, +3, +5 ...), used once a run's Stardust lives are gone.
-- Everything is kept in the browser (`js/progress.js`). Rules and quest pools are in `js/quests.js`.
+- Progress is kept in the browser (`js/progress.js`), with a copy on the server for the backup code. Rules and quest pools are in `js/quests.js`.
 
 ## Controls
 
@@ -119,7 +119,7 @@ The run passes through five zones that repeat in order. Each zone lasts longer t
 ## Checks and tests
 
 - `npm test`: unit and API tests (speed and zone rules, quests, pilot names, run checks, leaderboard, and the database schema on a real Postgres engine).
-- `npm run test:browser`: headless browser tests of the controls, zones, pickups, buttons, phones, full screen, pilot names and ranked runs.
+- `npm run test:browser`: headless browser tests of the controls, zones, pickups, buttons, phones, full screen, backup codes and ranked runs.
 
 ## Project layout
 

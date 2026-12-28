@@ -118,6 +118,10 @@ test("full game flow on the Supabase schema: names, runs, leaderboard", async ()
   const r = await fly(bob, 300);
   assert.deepStrictEqual([r.status, r.rank], ["validated", 2]);
   await fly(alice, 10);
+  const { code } = await h.codeNew({ token: bob });
+  await h.save({ body: { save: { best: 300 } }, token: bob });
+  const back = await h.restore({ body: { code } });
+  assert.deepStrictEqual([back.name, back.save], ["Bob", { best: 300 }]);
   const lb = await h.leaderboard({ token: bob });
   assert.deepStrictEqual(lb.entries.map(e => [e.rank, e.name, e.meters, e.mine]), [[1, "Alice", 350, false], [2, "Bob", 300, true]]);
   assert.deepStrictEqual(lb.me, { rank: 2, name: "Bob", meters: 300 });

@@ -77,7 +77,7 @@ function ok(name, cond, detail) {
   await p.click('#lbBtn'); await p.waitForTimeout(600);
   ok('lbBtn opens leaderboard', await panelShown('lbPanel'), await text('#lbStatus'));
   ok('leaderboard loads from server (empty board message)', /No pilots yet/.test(await text('#lbList')));
-  ok('own standing bar asks for a pilot name', /Pick a pilot name/.test(await text('#lbMe')));
+  ok('own standing bar invites you to fly', /Finish a run/.test(await text('#lbMe')));
   await p.click('#lbBack'); await p.waitForTimeout(200);
   ok('lbBack returns home', await panelShown('menuPanel'));
 
@@ -104,7 +104,7 @@ function ok(name, cond, detail) {
   await p.evaluate(() => { const d = DashUI._game()._debug, q = d.player.position; d.spawnAt(q.x, q.y + 0.35, -6, false); });
   await p.waitForFunction(() => DashUI._game().state === 'dead', null, { timeout: 5000 });
   await p.waitForFunction(() => document.getElementById('gameOver').classList.contains('show'), null, { timeout: 5000 });
-  ok('crash shows the game over screen', /GAME OVER/.test(await text('#gameOver')) && /Not ranked: pick a pilot name/.test(await text('#goRank')));
+  ok('crash shows the game over screen', /GAME OVER/.test(await text('#gameOver')) && /This week: rank 1/.test(await text('#goRank')));
   ok('Menu button hidden on the game-over screen (Home replaces it)', !(await visible('#hudMenuBtn')));
   await p.waitForTimeout(700);
   await p.click('#endHomeBtn'); await p.waitForTimeout(300);
@@ -137,10 +137,6 @@ function ok(name, cond, detail) {
   await crash();
   await p.click('#endLbBtn'); await p.waitForTimeout(600);
   ok('endLbBtn opens the leaderboard', await panelShown('lbPanel') && (await state()) === 'menu');
-  await p.click('#lbMe button'); await p.waitForTimeout(200);
-  ok('"Pick a name" opens the pilot name screen', await panelShown('pilotPanel'));
-  await p.click('#pilotBack'); await p.waitForTimeout(400);
-  ok('Back returns to the leaderboard', await panelShown('lbPanel'));
   await p.click('#lbBack'); await p.waitForTimeout(200);
 
   ok('no page errors', errs.length === 0, errs.join(' | '));

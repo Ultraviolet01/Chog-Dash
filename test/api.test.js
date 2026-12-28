@@ -47,9 +47,8 @@ test("the board is public; me is only for a known pilot", async () => {
 
 test("pilot names: checked, unique whatever the letter case, and freed by a rename", async () => {
   const { h, pilot, fly } = setup();
-  for (const bad of ["ab", "1ace", "has space", "x".repeat(17), "<b>hi</b>", "", null])
+  for (const bad of ["ab", "1ace", "has space", "x".repeat(17), "<b>hi</b>", "", 5])
     assert.strictEqual(await status(h.pilotSet({ body: { name: bad } })), 400, String(bad));
-  assert.strictEqual(await status(h.pilotSet({ body: null })), 400);
   const alice = await pilot("Ace_1"), bob = await pilot("Bob");
   assert.strictEqual(await status(h.pilotSet({ body: { name: "ACE_1" }, token: bob })), 409);
   assert.strictEqual(await status(h.pilotSet({ body: { name: "ace_1" } })), 409, "nor by a new pilot");
@@ -124,11 +123,47 @@ test("the board is weekly, and a run counts for the week it took off in", async 
 
 test("http: methods, bearer tokens and error codes", async () => {
   const { h } = setup();
-  assert.deepStrictEqual(Object.keys(ROUTES).sort(), ["/api/leaderboard", "/api/pilot", "/api/run/finish", "/api/run/start"]);
+  assert.deepStrictEqual(Object.keys(ROUTES).sort(), ["/api/code", "/api/leaderboard", "/api/pilot", "/api/restore", "/api/run/finish", "/api/run/start", "/api/save"]);
   assert.strictEqual((await dispatch("pilotSet", { method: "GET" }, h)).status, 405);
   const made = await dispatch("pilotSet", { method: "POST", body: { name: "Alice" } }, h);
   assert.strictEqual(made.status, 200);
   const started = await dispatch("runStart", { method: "POST", body: {}, authorization: "Bearer " + made.body.token }, h);
   assert.match(started.body.runId, /^[0-9a-f]{32}$/);
   assert.strictEqual((await dispatch("runStart", { method: "POST", body: {} }, h)).status, 401);
+});
+
+test("no login: a new browser gets a pilot with a made-up name", async () => {
+  const { h, fly } = setup();
+  const a = await h.pilotSet({ body: {} }), b = await h.pilotSet({ body: null });
+  assert.match(a.name, /^Pilot_\d+$/);
+  assert.notStrictEqual(a.name, b.name);
+  assert.strictEqual((await fly(a.token, 200)).rank, 1);
+});
+
+test("backup codes: another browser gets the same pilot, rank and progress", async () => {
+  const { h, store, fly } = setup();
+  const a = await h.pilotSet({ body: { name: "Alice" } });
+  assert.match(a.code, /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
+  await fly(a.token, 300);
+  const save = { best: 300, quests: { lives: 2 } };
+  await h.save({ body: { save }, token: a.token });
+  const r = await h.restore({ body: { code: a.code } });
+  assert.deepStrictEqual([r.name, r.save, r.code], ["Alice", save, undefined]);
+  assert.strictEqual((await h.leaderboard({ token: r.token })).me.rank, 1);
+  await h.restore({ body: { code: " " + a.code.toLowerCase().replace(/-/g, " ").replace(/0/g, "o").replace(/1/g, "l") } });   // typed loosely
+  assert.deepStrictEqual((await h.save({ body: {}, token: a.token })).save, save, "no save given: just reads it");
+  assert.strictEqual(await store.get("code:" + a.code), null, "the code itself is never stored");
+  for (const bad of ["", null, 5, "AAAA-AAAA-AAAA-AAAA", a.code + "1", {}]) assert.strictEqual(await status(h.restore({ body: { code: bad } })), 404, String(bad));
+});
+
+test("a new backup code replaces the old one, and saves are checked", async () => {
+  const { h } = setup();
+  const a = await h.pilotSet({ body: {} });
+  assert.strictEqual((await h.pilotSet({ body: { name: "Alice" }, token: a.token })).code, undefined, "a rename keeps the code");
+  const { code } = await h.codeNew({ token: a.token });
+  assert.strictEqual(await status(h.restore({ body: { code: a.code } })), 404);
+  assert.strictEqual((await h.restore({ body: { code } })).name, "Alice");
+  assert.strictEqual(await status(h.codeNew({})), 401);
+  assert.strictEqual(await status(h.save({ body: { save: {} } })), 401);
+  for (const bad of ["x", [1], { big: "x".repeat(20000) }]) assert.strictEqual(await status(h.save({ body: { save: bad }, token: a.token })), 400);
 });
